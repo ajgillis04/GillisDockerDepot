@@ -6,7 +6,7 @@ after first start, so they're written here. Run it with OpenWebUI stopped:
 
   docker stop openwebui.$HOST_NAME
   docker run --rm --env-file .env -v openwebui_data:/data -v "$PWD/compose/server2:/cfg:ro" \
-    --entrypoint python3 ghcr.io/open-webui/open-webui:v0.13.0 /cfg/openwebui/apply-settings.py
+    --entrypoint python3 ghcr.io/open-webui/open-webui:v0.13.5 /cfg/openwebui/apply-settings.py
   docker start openwebui.$HOST_NAME
 """
 import json
@@ -150,6 +150,38 @@ MODELS = {
     "gillis-coder": {"base": "qwen4-35b-a3b", "num_ctx": 32768, "compact": 24000, "scope": CODER_SCOPE},
     "gillis-professor": {"base": "qwen4-35b-a3b", "num_ctx": 32768, "compact": 24000},
 }
+
+# From 0.13.5 image generation and editing run through image connections. Open WebUI builds
+# them from the keys above only once, on its first start, so they're written here as well,
+# with a fixed ID so the default model references stay the same when this script runs again.
+IMAGE_CONNECTION = "comfyui"
+SETTINGS["images.connections"] = [{
+    "id": IMAGE_CONNECTION,
+    "name": "ComfyUI",
+    "type": "comfyui",
+    "url": f"http://comfyui.{HOST}:8188",
+    "key": "",
+    "config": {
+        "enable": True,
+        "capabilities": {"image_generation": True, "image_edit": True},
+        "model_ids": [SETTINGS["image_generation.model"], SETTINGS["images.edit.model"]],
+        "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}],
+        "auth_type": "bearer",
+        "headers": {},
+        "size": SETTINGS["image_generation.size"],
+        "edit_size": "",
+        "steps": SETTINGS["image_generation.steps"],
+        "api_version": "",
+        "params": {},
+        "endpoint_method": "",
+        "workflow": SETTINGS["image_generation.comfyui.workflow"],
+        "nodes": SETTINGS["image_generation.comfyui.nodes"],
+        "edit_workflow": SETTINGS["images.edit.comfyui.workflow"],
+        "edit_nodes": SETTINGS["images.edit.comfyui.nodes"],
+    },
+}]
+SETTINGS["image_generation.default_model"] = f"{IMAGE_CONNECTION}:{SETTINGS['image_generation.model']}"
+SETTINGS["images.edit.default_model"] = f"{IMAGE_CONNECTION}:{SETTINGS['images.edit.model']}"
 
 shutil.copy2(DB, f"{DB}.before-settings")
 db = sqlite3.connect(DB)
