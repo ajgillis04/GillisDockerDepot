@@ -5,6 +5,9 @@
 # Example: id GilAdmin -> uid=1000, gid=100
 # Then chown -R 1000:100 ${DOCKERDIR}/maintainerr
 # Without this, the container cannot write to /opt/data and will crash-loop.
+# TheIgloo (2026-12-04): the image runs as its own user "node" (uid 1000) and
+# ignores PUID, so with PUID=1002 here the folders must be 1000:100:
+#   chown -R 1000:100 ${DOCKERDIR}/maintainerr ${DOCKERDIR}/logs/maintainerr
 
 # Maintainerr - Automated media cleanup and maintenance
 services:
