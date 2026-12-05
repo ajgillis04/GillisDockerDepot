@@ -15,5 +15,6 @@
   "28": { "class_type": "CFGGuider", "inputs": { "model": ["1", 0], "positive": ["23", 0], "negative": ["23", 1], "cfg": 1 } },
   "29": { "class_type": "SamplerCustomAdvanced", "inputs": { "noise": ["27", 0], "guider": ["28", 0], "sampler": ["26", 0], "sigmas": ["25", 0], "latent_image": ["24", 0] } },
   "30": { "class_type": "VAEDecode", "inputs": { "samples": ["29", 0], "vae": ["3", 0] } },
-  "31": { "class_type": "SaveImage", "inputs": { "images": ["30", 0], "filename_prefix": "openwebui_edit" } }
+  "32": { "class_type": "GillisFaceMatch", "inputs": { "image": ["30", 0], "text": ["6", 0], "image_1": ["20", 0], "image_2": ["21", 0], "image_3": ["22", 0] } },
+  "31": { "class_type": "SaveImage", "inputs": { "images": ["32", 0], "filename_prefix": "openwebui_edit" } }
 }

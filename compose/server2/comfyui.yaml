@@ -6,6 +6,13 @@
 #   - Models are stored in the comfyui_models Docker volume, on the NVMe.
 #   - gillis_vram_swap.py hands the GPU between Ollama and ComfyUI for each image.
 #   - Replaces the ai-dock image, which opened public Cloudflare tunnels by default.
+#   - gillis_face_match.py puts the real face from a chat photo back onto photo edits,
+#     using ReActor (HyperSwap + CodeFormer). ReActor's code isn't in this repo; it's a
+#     pinned checkout in appdata, made with:
+#       git clone --depth 1 --branch v0.7.1 https://github.com/Gourieff/ComfyUI-ReActor.git \
+#         appdata/comfyui/custom_nodes/ComfyUI-ReActor
+#     Its models are in comfyui_models: hyperswap/, insightface/models/buffalo_l/,
+#     facerestore_models/, facedetection/ and nsfw_detector/. Its NSFW check stays on.
 # ***********************************************************************************
 
 services:
@@ -32,6 +39,8 @@ services:
       - ${DOCKERDIR}/comfyui/user:/root/ComfyUI/user
       - ${COMPOSE_DIR}/comfyui/gillis_vram_swap.py:/root/ComfyUI/custom_nodes/gillis_vram_swap.py:ro
       - ${COMPOSE_DIR}/comfyui/gillis_reference_images.py:/root/ComfyUI/custom_nodes/gillis_reference_images.py:ro
+      - ${COMPOSE_DIR}/comfyui/gillis_face_match.py:/root/ComfyUI/custom_nodes/gillis_face_match.py:ro
+      - ${DOCKERDIR}/comfyui/custom_nodes/ComfyUI-ReActor:/root/ComfyUI/custom_nodes/ComfyUI-ReActor:ro
     restart: always
     security_opt:
       - no-new-privileges:true
