@@ -131,6 +131,7 @@ include:
   - ${COMPOSE_DIR}/homepage.yaml
   - ${COMPOSE_DIR}/lidarr.yaml
 #  - ${COMPOSE_DIR}/lidify.yaml
+  - ${COMPOSE_DIR}/maintainerr.yaml # Plex cleanup rules (added 2026-12-04); .env MAINTAINERR_PORT
   - ${COMPOSE_DIR}/mariadb.yaml
 #  - ${COMPOSE_DIR}/nextcloud.yaml # not used on TheIgloo (Andy, 2026-12-04); its data is on 31.0.2, so upgrade one major at a time if it's turned back on
 #  - ${COMPOSE_DIR}/oauth.yaml
