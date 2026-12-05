@@ -54,5 +54,5 @@ services:
       - "homepage.group=Infrastructure"
       - "homepage.name=Home Assistant"
       - "homepage.icon=home-assistant.png"
-      - "homepage.href=http://ha.${DOMAINNAME}/"
+      - "homepage.href=https://homeass.${DOMAINNAME}/"
       - "homepage.description=Smart home control center"
