@@ -1,0 +1,75 @@
+# ***********************************************************************************
+# Service: llama.cpp server
+# Purpose: Runs Qwen4-35B-A3B for the Gillis-Coder and Gillis-Professor presets.
+# Notes:
+#   - Ollama 0.40.14 can't load Qwen4 yet; llama.cpp mainline can.
+#   - OpenWebUI reaches it as an OpenAI-style connection at http://llamacpp.<host>:8080/v1.
+#   - Shares the RTX 3060 with Ollama and ComfyUI. --sleep-idle-seconds frees the GPU after
+#     10 idle minutes (like OLLAMA_KEEP_ALIVE); the next request reloads it in about 16 s.
+#   - Don't add -ot / --override-tensor: it turns off --fit and the model then runs at
+#     about 3 tok/s instead of about 30.
+#   - Pinned by digest to the build that was tested (b12977). Watchtower leaves it alone.
+#   - Model files are in the hf_models Docker volume, on the NVMe.
+# ***********************************************************************************
+
+services:
+  llamacpp:
+    container_name: llamacpp.${HOST_NAME}
+    hostname: llamacpp.${HOST_NAME}.lan
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:e401af28fa80f68225d6190cec7e7d4c2743bb14cbfa0ec201a36abf12a4a620
+    gpus: all
+    command:
+      - -hf
+      - unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS
+      - --alias
+      - qwen4-35b-a3b
+      - --load-mode
+      - mmap
+      - --lazy-mode
+      - "on"
+      - -c
+      - "32768"
+      - --jinja
+      - --sleep-idle-seconds
+      - "600"
+      # Qwen's recommended sampling for thinking mode.
+      - --temp
+      - "1.0"
+      - --top-p
+      - "0.95"
+      - --top-k
+      - "20"
+      - --min-p
+      - "0.0"
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+    environment:
+      TZ: ${TZ}
+    networks:
+      - mediaserver
+    ports:
+      - "${LLAMACPP_PORT}:8080"
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - hf_models:/root/.cache/huggingface
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+      - "homepage.group=Infrastructure"
+      - "homepage.name=llama.cpp"
+      - "homepage.description=Qwen4 for the coder and professor presets"
+
+volumes:
+  hf_models:
+    name: hf_models

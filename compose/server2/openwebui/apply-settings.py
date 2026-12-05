@@ -85,10 +85,17 @@ SETTINGS = {
     "ui.default_models": "gillis-assistant",
     "ui.model_order_list": ["gillis-assistant", "gillis-coder", "gillis-professor"],
     "evaluation.arena.enable": False,
+    # llama.cpp server (compose/server2/llamacpp.yaml) runs Qwen4, which Ollama can't load yet.
+    # It needs no key, but the field can't be empty.
+    "openai.enable": True,
+    "openai.api_base_urls": [f"http://llamacpp.{HOST}:8080/v1"],
+    "openai.api_keys": ["none"],
+    "openai.api_configs": {"0": {"enable": True, "tags": [], "prefix_id": "", "model_ids": [],
+                                 "connection_type": "local", "auth_type": "bearer"}},
 }
 
 # The presets still run on these. Hiding them only removes them from the picker.
-HIDDEN_MODELS = ["gemma4:e4b", "bonsai-2:27b"]
+HIDDEN_MODELS = ["gemma4:e4b", "bonsai-2:27b", "qwen4-35b-a3b"]
 
 # Second node (Brainiac, GTX 1650): a small model for titles, tags, follow-ups and search
 # queries, so they don't take the 3060 from chat, plus voice. Its model names must not match
@@ -127,6 +134,9 @@ CAPABILITIES = {
 
 # gemma4:e4b scored best overall and fits 64K context on the GPU at about 75 tok/s.
 # bonsai-2:27b was the best at code, at about 31 tok/s and 32K context.
+# 2026-12: Qwen4-35B-A3B (4-bit, llama.cpp) replaced bonsai: 12/13 vs 11/13 on a harder test,
+# about 30 tok/s, and it thinks far less, so answers finish in about half the time. Its context
+# is set on the llama.cpp server (32K); num_ctx here only matters to Ollama.
 CODER_SCOPE = (
     "Your job: you're for programming and technical help, such as code, debugging, scripts, Docker, "
     "servers, databases and software tools, including looking up technical facts. If a question has "
@@ -137,8 +147,8 @@ CODER_SCOPE = (
 
 MODELS = {
     "gillis-assistant": {"base": "gemma4:e4b", "num_ctx": 65536, "compact": 48000},
-    "gillis-coder": {"base": "bonsai-2:27b", "num_ctx": 32768, "compact": 24000, "scope": CODER_SCOPE},
-    "gillis-professor": {"base": "bonsai-2:27b", "num_ctx": 32768, "compact": 24000},
+    "gillis-coder": {"base": "qwen4-35b-a3b", "num_ctx": 32768, "compact": 24000, "scope": CODER_SCOPE},
+    "gillis-professor": {"base": "qwen4-35b-a3b", "num_ctx": 32768, "compact": 24000},
 }
 
 shutil.copy2(DB, f"{DB}.before-settings")

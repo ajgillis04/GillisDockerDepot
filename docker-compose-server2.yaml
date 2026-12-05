@@ -132,6 +132,7 @@ include:
 #  - ${COMPOSE_DIR}/jaegertracing.yaml
   - ${COMPOSE_DIR}/jupyter-sandbox.yaml
   - ${COMPOSE_DIR}/kometa.yaml # Plex collections; config in appdata/kometa (git-ignored)
+  - ${COMPOSE_DIR}/llamacpp.yaml # Qwen4 for Gillis-Coder and Gillis-Professor
   - ${COMPOSE_DIR}/llm-backup.yaml
 #  - ${COMPOSE_DIR}/mariadb.yaml
 #  - ${COMPOSE_DIR}/oauth.yaml
@@ -148,7 +149,7 @@ include:
   - ${COMPOSE_DIR}/searxng.yaml
 #  - ${COMPOSE_DIR}/sonarr.yaml
 #  - ${COMPOSE_DIR}/tdarr.yaml
-  - ${COMPOSE_DIR}/tdarr_node.yaml # Don't run a node on the same server as Tdarr; Tdarr already has a node inside.
+#  - ${COMPOSE_DIR}/tdarr_node.yaml # Off 2026-12: the GPU went to Qwen4; the other Tdarr nodes cover it. Turn on for a big job.
 #  - ${COMPOSE_DIR}/traefik.yaml
 #  - ${COMPOSE_DIR}/traefik-cloudflare-companion.yaml
   - ${COMPOSE_DIR}/watchtower.yaml
