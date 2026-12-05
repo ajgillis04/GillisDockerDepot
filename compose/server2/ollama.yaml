@@ -2,7 +2,7 @@
 # Service: Ollama
 # Purpose: Local LLM engine. Hosts models such as Llama3, Mistral, Phi‑3.
 # Notes: 
-#   - Runs on the GPU (RTX 3060 12GB), shared with ComfyUI and the Tdarr node.
+#   - Runs on the GPU (RTX 3060 12GB), shared with ComfyUI and the llama.cpp server.
 #   - Models are stored in the ollama_models Docker volume, on the NVMe.
 #   - OpenWebUI connects to this service via API.
 # ***********************************************************************************
@@ -21,8 +21,10 @@ services:
       OLLAMA_MAX_LOADED_MODELS: "1"
       # OLLAMA_CONTEXT_LENGTH is the real setting. OLLAMA_NUM_CTX is ignored and leaves the 4096 default.
       OLLAMA_CONTEXT_LENGTH: "16384"
-      # Kept short because the Tdarr node needs VRAM too. A reload from the NVMe takes 7 to 15 seconds.
-      OLLAMA_KEEP_ALIVE: "10m"
+      # Keep gemma4:e4b on the GPU for good. Home Assistant's doorbell descriptions wait only
+      # 15 s; a cold load takes 7 to 15 s, and over 15 s when Qwen4 (llamacpp.yaml) holds the GPU.
+      # Loaded, it answers in about 4 s, and Qwen4 fits around it at about 25 tok/s.
+      OLLAMA_KEEP_ALIVE: "-1"
     networks:
       - mediaserver
     ports:
