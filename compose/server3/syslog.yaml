@@ -1,0 +1,25 @@
+# syslog - receives syslog from network gear and keeps it on disk.
+#
+# Why: the M4300 switch only keeps its log in memory, and a reboot wipes it. After the
+# unexplained switch reboot on 2026-12-12 00:13, its log could not say why. With this,
+# the lines it sends just before a crash or power drop are kept here.
+#
+# Listens on UDP and TCP 5514 on the host (not 514, so it needs no root port).
+# Point a device at it:  SERVER_IP port 5514, UDP.
+#   M4300: logging host 192.168.2.11 ipv4 5514 info  /  logging syslog  /  write memory
+#
+# Files: ${DOCKERDIR}/syslog/<sender-ip>/<YYYY-MM>.log   (config: scripts/syslog-ng/syslog-ng.conf)
+# Check it: tail -f ${DOCKERDIR}/syslog/192.168.2.*/$(date +%Y-%m).log
+services:
+  syslog:
+    container_name: syslog.${HOST_NAME}
+    hostname: syslog.${HOST_NAME}.lan
+    image: balabit/syslog-ng:4.13.1
+    network_mode: host # keeps the sender's real IP
+    command: ["--no-caps", "-F"]
+    environment:
+      TZ: ${TZ}
+    volumes:
+      - ${BASE_DIR}/scripts/syslog-ng/syslog-ng.conf:/etc/syslog-ng/syslog-ng.conf:ro
+      - ${DOCKERDIR}/syslog:/var/log/remote
+    restart: unless-stopped
