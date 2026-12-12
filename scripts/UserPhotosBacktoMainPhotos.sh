@@ -14,14 +14,28 @@ sync_photos() {
   DEST="/path/to/media/Photos/"
 
   if [ -d "$SRC" ]; then
-    rsync -av --ignore-existing --exclude='*/.@__thumb/' "$SRC" "$DEST"
+    # Copy without the Nextcloud owner. Run as root, rsync -a would keep the user's
+    # ownership and leave that account able to write to the library. Older rsync (3.0.x)
+    # has no --chown, so new items are listed and given to the library owner afterwards.
+    LIB_OWNER="libraryadmin:administrators"
+    NEWLIST="/tmp/UserPhotosBackToMainPhotos.$USER.new"
+    rsync -a --no-o --no-g --chmod=Du=rwx,Dg=rwx,Do=rx,Fu=rw,Fg=rw,Fo=r --ignore-existing \
+      --exclude='*/.@__thumb/' --out-format='%n' "$SRC" "$DEST" > "$NEWLIST"
+    RC=$?
+    grep -v '^\./$' "$NEWLIST" | while read -r ITEM; do
+      chown "$LIB_OWNER" "$DEST$ITEM"
+    done
+    echo "$(date '+%Y-%m-%d %H:%M:%S') Copied $(grep -vc '^\./$' "$NEWLIST") new items for $USER" >> "$LOG"
+    rm -f "$NEWLIST"
 
-    if [ $? -ne 0 ]; then
+    if [ $RC -ne 0 ]; then
       echo "$(date '+%Y-%m-%d %H:%M:%S') ERROR during rsync for $SRC" >> "$LOG"
       ERRORS=1
     fi
 
     # Scan for files older than 3 years not present in DEST
+    OLDFLAG="/tmp/UserPhotosBackToMainPhotos.$USER.oldflag"
+    rm -f "$OLDFLAG"
     find "$SRC" -type f -mtime +1095 ! -path "*/.@__thumb/*" 2>/dev/null | while read FILE; do
       RELPATH=$(realpath --relative-to="$SRC" "$FILE")
       if [ -f "$DEST/$RELPATH" ]; then
@@ -29,9 +43,12 @@ sync_photos() {
         echo "$(date '+%Y-%m-%d %H:%M:%S') Deleted old file: $FILE" >> "$LOG"
       else
         echo "$(date '+%Y-%m-%d %H:%M:%S') OLD file not in DEST: $FILE" >> "$LOG"
-        ERRORS=1
+        # This loop runs in a subshell (find | while), so setting ERRORS here would be lost.
+        touch "$OLDFLAG"
       fi
     done
+    [ -f "$OLDFLAG" ] && ERRORS=1
+    rm -f "$OLDFLAG"
 
     # Clean up empty year/month dirs
     find "$SRC" -type d -empty ! -path "*/.@__thumb/*" -exec rmdir {} \; -print 2>/dev/null >> "$LOG"
