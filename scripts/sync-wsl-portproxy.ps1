@@ -3,11 +3,13 @@
 #   1. Restarts an Ethernet port stuck in a failed state. Since 2026-10-17 an I225-V port drops
 #      out about 3 seconds after every boot, and a device restart brings it back.
 #   2. Remounts WSL's NAS shares if they failed because the network wasn't up, then restarts the
-#      Tdarr node, which otherwise keeps the empty folder it started with.
+#      running containers that use them, which otherwise keep the empty folder they started with.
+#      A stopped container stays stopped: the Tdarr node is kept off and started only when needed.
 #   3. Keeps the Windows port proxy rules pointed at WSL, whose address can change. Docker in WSL
 #      publishes only on localhost, so the LAN reaches a container through these rules.
 #      3001 is Open WebUI; 11434 is Ollama, for Home Assistant's camera descriptions.
-param([int[]]$Port = @(3001, 11434), [string[]]$Mounts = @('mnt-m.mount', 'mnt-gillisnas.mount'), [string]$TdarrNode = 'tdarr_node.Forge')
+param([int[]]$Port = @(3001, 11434), [string[]]$Mounts = @('mnt-m.mount', 'mnt-gillisnas.mount'),
+      [string[]]$ShareUsers = @('tdarr_node.Forge', 'openwebui.Forge'))
 
 $log = Join-Path $env:LOCALAPPDATA 'sync-wsl-portproxy.log'
 function Write-Log($text) { Add-Content -Path $log -Value "$(Get-Date -Format s) $text" }
@@ -34,8 +36,16 @@ if ($missing) {
     $still = @($Mounts | Where-Object { wsl.exe -u root -e systemctl is-active --quiet $_ 2>$null; $LASTEXITCODE -ne 0 })
     Write-Log "remounted $($missing -join ', '); still missing: $(if ($still) { $still -join ', ' } else { 'none' })"
     if (-not $still) {
-        wsl.exe -e docker restart $TdarrNode 2>$null | Out-Null
-        Write-Log "restarted $TdarrNode so it sees the media"
+        # docker restart would also start a stopped container, so check that it is running first.
+        foreach ($name in $ShareUsers) {
+            $state = (wsl.exe -e docker inspect -f '{{.State.Running}}' $name 2>$null) -join ''
+            if ($state.Trim() -eq 'true') {
+                wsl.exe -e docker restart $name 2>$null | Out-Null
+                Write-Log "restarted $name so it sees the NAS shares"
+            } else {
+                Write-Log "left $name alone: not running"
+            }
+        }
     }
 }
 
