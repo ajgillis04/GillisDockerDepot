@@ -6,7 +6,8 @@
     <Out>\tftp\boot\bcd            the ISO's BCD, menu timeout 0
     <Out>\tftp\boot\boot.sdi, fonts
     <Out>\tftp\sources\boot.wim    Setup WinPE (index 2) with pxeinstall.cmd as its shell
-    <Out>\autounattend-wipe.xml    autounattend.xml + "wipe disk 0" (used only when the PC
+    <Out>\autounattend-pxe.xml     autounattend.xml made valid for Setup run from a share
+    <Out>\autounattend-wipe.xml    the same + "wipe disk 0" (used only when the PC
                                    has exactly one disk and it has no partitions)
   pxeinstall.cmd connects to \\<Server>\<Share> (a copy of the build folder) and runs
   Setup from there. Every other case stops at the disk page as before.
@@ -89,13 +90,14 @@ cmd /k
 goto :eof
 
 :connected
-set UA=Z:\autounattend.xml
+set UA=Z:\autounattend-pxe.xml
 diskpart /s X:\Windows\System32\pxe-listdisk.txt > X:\pxe-disks.txt
 set N=0
-for /f %%c in ('findstr /r /c:"^ *Disk [0-9]" X:\pxe-disks.txt ^| find /c "Disk"') do set N=%%c
+rem Setup WinPE has no findstr: use find only
+for /f %%c in ('find /v "###" X:\pxe-disks.txt ^| find /c "  Disk "') do set N=%%c
 if not "!N!"=="1" goto run
 diskpart /s X:\Windows\System32\pxe-listpart.txt > X:\pxe-parts.txt
-findstr /c:"There are no partitions" X:\pxe-parts.txt >nul && set UA=Z:\autounattend-wipe.xml
+find "There are no partitions" X:\pxe-parts.txt >nul && set UA=Z:\autounattend-wipe.xml
 
 :run
 echo.
@@ -116,8 +118,15 @@ dism /English /Unmount-Image /MountDir:$mount /Commit
 if ($LASTEXITCODE) { throw "unmount failed $LASTEXITCODE" }
 Remove-Item $mount -Force
 
-# --- autounattend-wipe.xml: same file + DiskConfiguration/InstallTo for disk 0
+# --- answer files for network installs
+# Setup run from a share validates strictly: UseConfigurationSet inside UserData (where the
+# USB copy has it; the USB's Setup ignores it) fails the whole file. Drop it: $OEM$ is
+# found under sources\ anyway.
 $xml = Get-Content -LiteralPath "$Build\autounattend.xml" -Raw
+$xml = [regex]::Replace($xml, '\s*<UseConfigurationSet>[^<]*</UseConfigurationSet>', '')
+$null = [xml]$xml
+Set-Content -LiteralPath "$Out\autounattend-pxe.xml" -Value $xml -Encoding UTF8   # disk page
+# autounattend-wipe.xml: the same + DiskConfiguration/InstallTo for disk 0
 $disk = @'
     <DiskConfiguration>
       <Disk wcm:action="add">
