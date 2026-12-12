@@ -12,8 +12,8 @@
 # beside the existing DHCP server. Host network because DHCP is broadcast.
 # Do not turn on DHCP in a Pi-hole on this same host (both want port 67).
 #
-# Files (not in the repo; built on the Windows build machine with
-# scripts/pxe/Build-PxeFiles.ps1):
+# Files (not in this repo): built with tools/Build-PxeFiles.ps1 from
+# https://github.com/ajgillis04/Windows11-Unattended (guide in its wiki):
 #   ${DOCKERDIR}/pxe/tftp     bootmgfw.efi, boot/bcd, boot/boot.sdi, boot/fonts, sources/boot.wim
 #   ${DOCKERDIR}/pxe/win11    copy of the build folder + autounattend-wipe.xml (SMB share
 #                             "win11", read-only, user pxe; set up in the host's smb.conf)
