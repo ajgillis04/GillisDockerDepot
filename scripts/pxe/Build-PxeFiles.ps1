@@ -37,6 +37,15 @@ Copy-Item "$Build\efi\boot\bootx64.efi" "$tftp\bootmgfw.efi"
 Copy-Item "$Build\boot\boot.sdi"        "$tftp\boot\boot.sdi"
 New-Item -ItemType Directory -Force "$tftp\boot\fonts" | Out-Null
 Get-ChildItem "$Build\efi\microsoft\boot\fonts" -File | ForEach-Object { Copy-Item $_.FullName ("$tftp\boot\fonts\" + $_.Name.ToLower()) }
+# bootmgr also looks under \efi\microsoft\boot: fonts, resources\bootres.dll (logo and
+# progress bar), boot.stl, winsipolicy.p7b. Without them the boot screen is blank.
+$eb = "$Build\efi\microsoft\boot"
+Get-ChildItem $eb -Recurse -File | Where-Object {
+  $_.DirectoryName -ne $eb -or $_.Extension -in '.stl', '.p7b' } | ForEach-Object {
+  $dst = Join-Path "$tftp\efi\microsoft\boot" $_.FullName.Substring($eb.Length + 1).ToLower()
+  New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
+  Copy-Item $_.FullName $dst
+}
 
 # --- BCD: the ISO's own (already ramdisk=[boot]\sources\boot.wim), no menu wait
 $bcd = "$tftp\boot\bcd"
