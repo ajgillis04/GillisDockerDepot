@@ -1,0 +1,47 @@
+# pxe - network boot for the Windows 11 unattended build (Secure Boot stays on).
+#
+# A PC set to network boot (UEFI) gets Microsoft's signed bootmgfw.efi over TFTP, which
+# loads the Setup WinPE (boot.wim). Its startup script maps a read-only SMB share holding
+# a copy of the build folder and runs Setup from it:
+#   - exactly one disk and it has no partitions -> autounattend-wipe.xml (wipes disk 0,
+#     installs, no disk page)
+#   - anything else -> the normal autounattend.xml (stops at the disk page)
+# Name prompt and app checklist are unchanged.
+#
+# proxy-DHCP: it never hands out addresses, only answers PXE clients, so it runs
+# beside the existing DHCP server. Host network because DHCP is broadcast.
+# Do not turn on DHCP in a Pi-hole on this same host (both want port 67).
+#
+# Files (not in the repo; built on the Windows build machine with
+# scripts/pxe/Build-PxeFiles.ps1):
+#   ${DOCKERDIR}/pxe/tftp     bootmgfw.efi, boot/bcd, boot/boot.sdi, boot/fonts, sources/boot.wim
+#   ${DOCKERDIR}/pxe/win11    copy of the build folder + autounattend-wipe.xml (SMB share
+#                             "win11", read-only, user pxe; set up in the host's smb.conf)
+#
+# Check it: docker logs -f pxe.${HOST_NAME}   (shows each PXE request and TFTP file sent)
+services:
+  pxe:
+    container_name: pxe.${HOST_NAME}
+    build: ${BASE_DIR}/scripts/pxe
+    image: pxe-dnsmasq:local
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_BIND_SERVICE
+      - NET_RAW
+    command:
+      - --port=0 # no DNS
+      - --interface=${PXE_INTERFACE:-eth0}
+      - --bind-interfaces
+      - --dhcp-range=${SERVER_IP},proxy
+      - --pxe-service=X86-64_EFI,Windows 11 network install,bootmgfw.efi
+      - --pxe-service=BC_EFI,Windows 11 network install,bootmgfw.efi
+      - --enable-tftp
+      - --tftp-root=/tftp
+      - --tftp-lowercase # Windows asks for \Boot\BCD; files are stored lower case
+      - --log-dhcp
+    volumes:
+      - ${DOCKERDIR}/pxe/tftp:/tftp:ro
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false" # local build

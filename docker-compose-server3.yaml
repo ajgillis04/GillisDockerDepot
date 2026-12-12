@@ -149,6 +149,7 @@ include:
 #   - ${COMPOSE_DIR}/phpmyadmin.yaml
 #   - ${COMPOSE_DIR}/picard.yaml
   - ${COMPOSE_DIR}/pihole.yaml
+  - ${COMPOSE_DIR}/pxe.yaml # network boot for the Windows 11 build (see the file)
 #  - ${COMPOSE_DIR}/pinchflat.yaml
 #  - ${COMPOSE_DIR}/plex.yaml
 #  - ${COMPOSE_DIR}/portainer.yaml
