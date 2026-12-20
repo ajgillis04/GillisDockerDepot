@@ -3,8 +3,8 @@
 # How it is set up:
 #   - Read-only view of /share/Media/Photos. Susan's Documents/Pictures is hard-linked
 #     in nightly by /share/homes/KenAdmin/link_skennedy_pictures.sh (set up 2026-12-20).
-#   - Its own login is off (AUTH_MODE public) and there is NO Cloudflare route yet:
-#     home network only. Before adding photos.${DOMAINNAME}, put Cloudflare Access in front.
+#   - Its own login is off (AUTH_MODE public). photos.${DOMAINNAME} is a route in
+#     appdata/cloudflared/config.yml behind the *.kennedy-online.com Access app. Never publish the port.
 #     Never publish the port outside the LAN.
 #   - Index, thumbnails, face names and backups live in ${DOCKERDIR}/photoprism/storage.
 #     Database backups are written to storage/backup daily (PhotoPrism default).
@@ -35,7 +35,7 @@ services:
       TZ: ${TZ}
       PHOTOPRISM_UID: ${PUID}
       PHOTOPRISM_GID: ${PGID} # library files are skennedy:everyone 666/777
-      PHOTOPRISM_SITE_URL: http://192.168.4.10:${PHOTOPRISM_PORT}/ # LAN only until a Cloudflare route exists
+      PHOTOPRISM_SITE_URL: https://photos.${DOMAINNAME}/
       PHOTOPRISM_SITE_AUTHOR: ${PHOTOPRISM_SITE_AUTHOR}
       PHOTOPRISM_SITE_CAPTION: ${PHOTOPRISM_SITE_CAPTION}
       PHOTOPRISM_SITE_DESCRIPTION: ${PHOTOPRISM_SITE_DESCRIPTION}
@@ -84,5 +84,5 @@ services:
       - "homepage.group=Media"
       - "homepage.name=Photos"
       - "homepage.icon=photoprism"
-      - "homepage.href=http://192.168.4.10:${PHOTOPRISM_PORT}/"
+      - "homepage.href=https://photos.${DOMAINNAME}/"
       - "homepage.description=Family photo archive"
