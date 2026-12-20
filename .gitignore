@@ -53,3 +53,7 @@ appdata/
 .aider*
 .aider.tags.cache.v4/
 .env.bak*
+
+# ESPHome device secrets (Wi-Fi, API keys) and build output
+esphome/secrets.yaml
+esphome/.esphome/
