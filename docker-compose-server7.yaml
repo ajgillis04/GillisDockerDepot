@@ -119,6 +119,7 @@ include:
   - ${COMPOSE_DIR}/maintainerr.yaml
   - ${COMPOSE_DIR}/mariadb.yaml
 #  - ${COMPOSE_DIR}/overseerr.yaml
+  - ${COMPOSE_DIR}/photoprism.yaml # family photos, LAN only (added 2026-12-20)
   - ${COMPOSE_DIR}/pihole.yaml
   - ${COMPOSE_DIR}/plex.yaml
   - ${COMPOSE_DIR}/portainer.yaml
