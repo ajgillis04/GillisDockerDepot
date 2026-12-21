@@ -4,15 +4,15 @@
 # Provides a dashboard to compile, manage, and deploy OTA (Over-The-Air) firmware
 # to ESP32/ESP8266 devices. Enables remote management of the pool controller.
 # Devices are reached by IP (use_address in the YAML), so no host networking is needed.
-# The version is pinned: a new ESPHome release can break external components, so
-# update the tag by hand and test a compile before flashing anything.
+# The version is pinned: 2026.12 builds with native ESP-IDF 6, which OPNpool (the pool
+# controller's component) doesn't compile with yet. Test a compile before moving the tag.
 # ------------------------------------------------------------------------------ 
 
 services:
   esphome:
     container_name: esphome.${HOST_NAME}
     hostname: esphome.${HOST_NAME}.lan
-    image: esphome/esphome:2026.12.2
+    image: esphome/esphome:2025.11.0
     environment:
       PUID: ${PUID}
       PGID: ${PGID}
