@@ -20,6 +20,7 @@ services:
       DOMAINNAME: ${DOMAINNAME}
       HOST_NAME: esphome.${HOST_NAME}.lan
       ESPHOME_DASHBOARD_USE_PING: "true" # online status by ping; mDNS doesn't cross the bridge
+      ESPHOME_TRUSTED_DOMAINS: esp.${DOMAINNAME} # served through the Cloudflare tunnel, behind Access
     networks:
       - mediaserver
     ports:
@@ -38,5 +39,5 @@ services:
       - "homepage.group=Infrastructure"
       - "homepage.name=ESPHome"
       - "homepage.icon=esphome.png"
-      - "homepage.href=http://esphome.${HOST_NAME}:${ESPHOME_WEB_PORT}"
+      - "homepage.href=https://esp.${DOMAINNAME}/"
       - "homepage.description=Manage and deploy firmware to ESP32 devices"
