@@ -39,11 +39,16 @@ captive_portal:
 api:
   encryption:
     key: !secret pool_api_encryption_key
+  actions:
+    # Set the panel clock from HA now (only if it is more than a minute off).
+    - action: sync_pool_clock
+      then:
+        - lambda: id(opnpool_1).sync_clock(id(ha_time).now(), 0);
 
 external_components:
   # OPNpool with the EasyTouch fixes (controller's protocol version, sender 0x22,
-  # RX pull-up). Branch "easytouch" of my fork; drop back to cvonk/OPNpool once
-  # upstream has them.
+  # RX pull-up, schedules, sync_clock). Branch "easytouch" of my fork; drop back
+  # to cvonk/OPNpool once upstream has them.
   - source: github://ajgillis04/OPNpool@easytouch
     components: [opnpool]
     refresh: 1d
@@ -51,6 +56,15 @@ external_components:
 time:
   - platform: homeassistant
     id: ha_time
+    # Keep the EasyTouch clock right (it drifts, and has automatic DST off).
+    # Daily at 03:07:02 (after any DST change); only writes to the panel when it
+    # is more than 2 min off.
+    on_time:
+      - seconds: 2
+        minutes: 7
+        hours: 3
+        then:
+          - lambda: id(opnpool_1).sync_clock(id(ha_time).now());
 
 opnpool:
   id: opnpool_1
@@ -60,17 +74,12 @@ opnpool:
     rts_pin: 4   # -> SP3485 board RSE (DE+RE), since 2026-12-20
   # OPNpool publishes these as the panel's raw Fahrenheit values but labels them
   # Celsius, so HA showed 43 F as 109.4 F. Label them correctly (2026-12-06).
+  # No solar sensors on this pool, so solar1/solar2 are left out.
   air_temperature:
     name: "Air Temperature"
     unit_of_measurement: "°F"
   water_temperature:
     name: "Water Temperature"
-    unit_of_measurement: "°F"
-  solar1_temperature:
-    name: "Solar1 Temperature"
-    unit_of_measurement: "°F"
-  solar2_temperature:
-    name: "Solar2 Temperature"
     unit_of_measurement: "°F"
 
 sensor:
