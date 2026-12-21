@@ -147,7 +147,7 @@ include:
   - ${COMPOSE_DIR}/cloudflared.yaml
   - ${COMPOSE_DIR}/cloudflare-ddns.yaml
 #  - ${COMPOSE_DIR}/ersatztv.yaml
-#  - ${COMPOSE_DIR}/esphome.yaml
+  - ${COMPOSE_DIR}/esphome.yaml # builds and flashes the ESP32 devices
   - ${COMPOSE_DIR}/govee2mqtt.yaml
   - ${COMPOSE_DIR}/frigate.yaml
   - ${COMPOSE_DIR}/guacamole.yaml
