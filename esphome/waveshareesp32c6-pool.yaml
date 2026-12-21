@@ -96,6 +96,74 @@ sensor:
     name: "${friendly_name} Internal Temperature"
     update_interval: 60s
 
+switch:
+  # The panel's Features 1-8 are circuits 11-18; OPNpool only has circuits 1-9 built in.
+  # (Its own Feature1-Feature4 switches are really the panel's Aux 4-Aux 7.)
+  - platform: template
+    name: "Panel Feature 1"
+    restore_mode: DISABLED  # don't send anything at boot
+    lambda: return id(opnpool_1).is_circuit_active(11);
+    turn_on_action:
+      - lambda: id(opnpool_1).set_circuit(11, true);
+    turn_off_action:
+      - lambda: id(opnpool_1).set_circuit(11, false);
+  - platform: template
+    name: "Panel Feature 2"
+    restore_mode: DISABLED  # don't send anything at boot
+    lambda: return id(opnpool_1).is_circuit_active(12);
+    turn_on_action:
+      - lambda: id(opnpool_1).set_circuit(12, true);
+    turn_off_action:
+      - lambda: id(opnpool_1).set_circuit(12, false);
+  - platform: template
+    name: "Panel Feature 3"
+    restore_mode: DISABLED  # don't send anything at boot
+    lambda: return id(opnpool_1).is_circuit_active(13);
+    turn_on_action:
+      - lambda: id(opnpool_1).set_circuit(13, true);
+    turn_off_action:
+      - lambda: id(opnpool_1).set_circuit(13, false);
+  - platform: template
+    name: "Panel Feature 4"
+    restore_mode: DISABLED  # don't send anything at boot
+    lambda: return id(opnpool_1).is_circuit_active(14);
+    turn_on_action:
+      - lambda: id(opnpool_1).set_circuit(14, true);
+    turn_off_action:
+      - lambda: id(opnpool_1).set_circuit(14, false);
+  - platform: template
+    name: "Panel Feature 5"
+    restore_mode: DISABLED  # don't send anything at boot
+    lambda: return id(opnpool_1).is_circuit_active(15);
+    turn_on_action:
+      - lambda: id(opnpool_1).set_circuit(15, true);
+    turn_off_action:
+      - lambda: id(opnpool_1).set_circuit(15, false);
+  - platform: template
+    name: "Panel Feature 6"
+    restore_mode: DISABLED  # don't send anything at boot
+    lambda: return id(opnpool_1).is_circuit_active(16);
+    turn_on_action:
+      - lambda: id(opnpool_1).set_circuit(16, true);
+    turn_off_action:
+      - lambda: id(opnpool_1).set_circuit(16, false);
+  - platform: template
+    name: "Panel Feature 7"
+    restore_mode: DISABLED  # don't send anything at boot
+    lambda: return id(opnpool_1).is_circuit_active(17);
+    turn_on_action:
+      - lambda: id(opnpool_1).set_circuit(17, true);
+    turn_off_action:
+      - lambda: id(opnpool_1).set_circuit(17, false);
+  - platform: template
+    name: "Panel Feature 8"
+    restore_mode: DISABLED  # don't send anything at boot
+    lambda: return id(opnpool_1).is_circuit_active(18);
+    turn_on_action:
+      - lambda: id(opnpool_1).set_circuit(18, true);
+    turn_off_action:
+      - lambda: id(opnpool_1).set_circuit(18, false);
+
 button:
   - platform: restart
     name: "${friendly_name} Restart"
