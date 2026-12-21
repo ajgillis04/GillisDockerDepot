@@ -40,6 +40,10 @@ api:
   encryption:
     key: !secret pool_api_encryption_key
   actions:
+    # Log the panel's circuit names and pump speeds (lines starting "config:", ~2 min).
+    - action: read_pool_config
+      then:
+        - lambda: id(opnpool_1).read_config();
     # Set the panel clock from HA now (only if it is more than a minute off).
     - action: sync_pool_clock
       then:
