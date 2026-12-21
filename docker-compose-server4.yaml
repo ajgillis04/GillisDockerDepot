@@ -136,7 +136,7 @@ include:
 #  - ${COMPOSE_DIR}/nextcloud.yaml # not used on TheIgloo (Andy, 2026-12-04); its data is on 31.0.2, so upgrade one major at a time if it's turned back on
 #  - ${COMPOSE_DIR}/oauth.yaml
 #  - ${COMPOSE_DIR}/overseerr.yaml
-#  - ${COMPOSE_DIR}/photoprism.yaml
+  - ${COMPOSE_DIR}/photoprism.yaml # family photos (added 2026-12-20)
 #  - ${COMPOSE_DIR}/pihole.yaml
   - ${COMPOSE_DIR}/plex.yaml
   - ${COMPOSE_DIR}/portainer.yaml
