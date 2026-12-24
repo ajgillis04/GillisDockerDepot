@@ -271,6 +271,8 @@ def check_remote(f, state, name, target):
                 f.issue(f"{name}:disk:{p[5]}", name, f"{name}: {p[5]} {pct}% full",
                         f"{p[5]} on {name} is {pct}% full ({int(p[3]) / 1e6:.0f} GB free).")
 
+    check_raid(f, name, s.get("mdstat", []))
+
     if s.get("role") == "pi":
         last = parse_ts(" ".join(s.get("nebula", [])))
         if not last or now() - last > NIGHTLY_MAX_H * 3600:
@@ -286,6 +288,37 @@ def check_remote(f, state, name, target):
 
     if s.get("role") == "nas" and "leases" in s:
         check_devices(f, state, name, s)
+
+
+def check_raid(f, name, lines):
+    """Linux software RAID: a '_' in [UU_U] means a missing disk; recovery/resync means a rebuild."""
+    md = None
+    for line in lines:
+        m = re.match(r"^(md\d+)\s*:\s*(\S+)\s+(\S+)?", line)
+        if m:
+            md = m.group(1)
+            if "(F)" in line:
+                f.issue(f"{name}:raid:{md}:failed", name, f"{name}: RAID {md} has a failed disk",
+                        f"Software RAID {md} on {name} lists a failed member: {line.strip()}. "
+                        f"Check Storage & Snapshots on the NAS now.")
+            if m.group(2) != "active":
+                f.issue(f"{name}:raid:{md}", name, f"{name}: RAID {md} not active",
+                        f"Software RAID {md} on {name} is '{m.group(2)}': {line.strip()}")
+            continue
+        if not md:
+            continue
+        st = re.search(r"\[(\d+)/(\d+)\]\s*\[([U_]+)\]", line)
+        # QNAP's system arrays (md9, md13) have 128 slots with most empty: skip those.
+        if st and int(st.group(1)) <= 32 and int(st.group(2)) < int(st.group(1)):
+            f.issue(f"{name}:raid:{md}", name, f"{name}: RAID {md} degraded",
+                    f"Software RAID {md} on {name} is missing a disk ({st.group(2)} of "
+                    f"{st.group(1)} working, {st.group(3)}). Check Storage & Snapshots on the NAS now; "
+                    f"another disk failure could lose the volume.")
+        rb = re.search(r"(recovery|resync|reshape)\s*=\s*([\d.]+%)", line)
+        if rb:
+            f.issue(f"{name}:raid:{md}:{rb.group(1)}", name, f"{name}: RAID {md} {rb.group(1)}",
+                    f"Software RAID {md} on {name} is in {rb.group(1)} ({rb.group(2)} done). "
+                    f"Expect slower disks until it finishes.")
 
 
 def check_devices(f, state, name, s):

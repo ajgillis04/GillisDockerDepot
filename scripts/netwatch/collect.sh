@@ -63,6 +63,12 @@ if [ "$ROLE" = pi ]; then
   echo "@@end"
 fi
 
+if [ -r /proc/mdstat ]; then
+  echo "@@mdstat"
+  cat /proc/mdstat
+  echo "@@end"
+fi
+
 if [ "$ROLE" = nas ] && [ -n "$PIHOLE" ]; then
   echo "@@leases"
   d exec "$PIHOLE" cat /etc/pihole/dhcp.leases
