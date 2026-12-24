@@ -213,8 +213,26 @@ def ssh_key_path():
     return dst
 
 
+def wsl_gateway():
+    """Windows side of WSL: the host's default gateway (needs pid: host)."""
+    with open("/proc/1/net/route") as fh:
+        for line in fh.readlines()[1:]:
+            p = line.split()
+            if p[1] == "00000000":
+                return ".".join(str(b) for b in bytes.fromhex(p[2])[::-1])
+    raise RuntimeError("no default route found for wslhost")
+
+
 def collect(target):
-    cmd = ["ssh", "-i", ssh_key_path(), "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+    # target: user@host or user@host:port; host "wslhost" = this PC's Windows side,
+    # for machines only Windows can reach (WireGuard peers through a portproxy).
+    port = "22"
+    m = re.match(r"^(.*?):(\d+)$", target)
+    if m:
+        target, port = m.group(1), m.group(2)
+    if target.endswith("@wslhost"):
+        target = target[:-len("wslhost")] + wsl_gateway()
+    cmd = ["ssh", "-i", ssh_key_path(), "-p", port, "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
            "-o", "StrictHostKeyChecking=accept-new", "-o", f"UserKnownHostsFile={KNOWN_HOSTS}",
            "-o", "LogLevel=ERROR", "-T", target]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=90, stdin=subprocess.DEVNULL)
