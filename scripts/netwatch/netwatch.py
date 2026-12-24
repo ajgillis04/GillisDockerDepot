@@ -1,0 +1,424 @@
+#!/usr/bin/env python3
+"""Netwatch: a quiet, read-only monitor for the home lab.
+
+Every INTERVAL_MIN minutes it checks this machine's containers, mounts, disks,
+backups and the local LLM, plus remote machines over forced-command SSH keys
+(scripts/netwatch/collect.sh). It only speaks up when something is wrong:
+each new problem goes to Home Assistant's notification bell (the machine
+health webhook, level "info"), with a short explanation written by the local
+LLM from the facts and log lines. When a problem clears, the same bell entry
+is replaced with a "resolved" note. It never changes anything.
+
+Usage: netwatch.py [--once] [--dry-run]
+"""
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import traceback
+import urllib.request
+
+ENV = os.environ.get
+INTERVAL_MIN = int(ENV("INTERVAL_MIN", "15"))
+CONFIRM_RUNS = int(ENV("CONFIRM_RUNS", "2"))  # runs in a row before a problem is reported
+HOST_LABEL = ENV("HOST_LABEL", "Forge")
+REMOTES = [r.strip() for r in ENV("NETWATCH_HOSTS", "").split(",") if r.strip()]  # name=user@host
+SSH_KEY = ENV("SSH_KEY_FILE", "/run/secrets/netwatch_ssh_key")
+WEBHOOK_FILE = ENV("WEBHOOK_FILE", "/run/secrets/netwatch_webhook")
+DOCKER_URL = ENV("DOCKER_URL", "http://netwatch-dockerproxy:2375")
+OLLAMA_URL = ENV("OLLAMA_URL", "")
+LLM_MODEL = ENV("LLM_MODEL", "gemma4:e4b")
+EXPECT_LOADED = ENV("EXPECT_LOADED_MODEL", "")  # model that must stay loaded (doorbell)
+LOCAL_DISKS = [d.split("=", 1) for d in ENV("LOCAL_DISKS", "").split(",") if "=" in d]
+LOCAL_MOUNTS = [m for m in ENV("LOCAL_MOUNTS", "").split(",") if m]
+BACKUP_DIR = ENV("BACKUP_DIR", "")
+BACKUP_MAX_H = float(ENV("BACKUP_MAX_HOURS", "26"))
+DISK_WARN = int(ENV("DISK_WARN_PCT", "90"))
+REMOTE_DISK_WARN = int(ENV("REMOTE_DISK_WARN_PCT", "85"))
+NIGHTLY_MAX_H = float(ENV("NIGHTLY_MAX_HOURS", "26"))
+IGNORE = re.compile(ENV("IGNORE_CONTAINERS", "") or r"(?!x)x")
+STATE_FILE = ENV("STATE_FILE", "/data/state.json")
+KNOWN_HOSTS = ENV("KNOWN_HOSTS_FILE", "/data/known_hosts")
+SIGNAL_EXIT = {"0", "137", "143"}  # normal stop or docker stop / kill
+
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+MAC = re.compile(r"\b([0-9a-f]{2}(?::[0-9a-f]{2}){5})\b", re.I)
+
+
+def log(msg):
+    print(f"{dt.datetime.now():%Y-%m-%d %H:%M:%S} {msg}", flush=True)
+
+
+def now():
+    return time.time()
+
+
+# ---------------------------------------------------------------- problems
+
+class Findings:
+    def __init__(self):
+        self.issues = {}   # key -> dict(host, title, detail, logs)
+        self.events = []   # one-shot notices (new devices)
+        self.restarts = {}  # host/name -> restart count, for the next run
+
+    def issue(self, key, host, title, detail, logs=""):
+        self.issues[key] = {"host": host, "title": title, "detail": detail, "logs": logs}
+
+    def event(self, host, title, detail):
+        self.events.append({"host": host, "title": title, "detail": detail, "logs": ""})
+
+
+def check_containers(f, host, containers, logs, prev_restarts):
+    """containers: list of dicts name, status, health, restarts, policy, exit."""
+    for c in containers:
+        name = c["name"]
+        if IGNORE.search(name):
+            continue
+        key = f"{host}/{name}"
+        lg = logs.get(name, "")
+        prev = prev_restarts.get(key)
+        f.restarts[key] = c["restarts"]
+        if c["status"] == "restarting":
+            f.issue(f"{key}:down", host, f"{host}: {name} keeps restarting",
+                    f"{name} on {host} is stuck restarting (restart count {c['restarts']}).", lg)
+        elif c["status"] == "exited" and c["exit"] not in SIGNAL_EXIT and c["policy"] != "no":
+            f.issue(f"{key}:down", host, f"{host}: {name} stopped",
+                    f"{name} on {host} exited with code {c['exit']} and is not running.", lg)
+        elif prev is not None and c["restarts"] > prev:
+            f.issue(f"{key}:crash", host, f"{host}: {name} crashing",
+                    f"{name} on {host} crashed and was restarted {c['restarts'] - prev} time(s) "
+                    f"since the last check.", lg)
+        if c["health"] == "unhealthy" and c["status"] == "running":
+            f.issue(f"{key}:health", host, f"{host}: {name} unhealthy",
+                    f"{name} on {host} is running but its health check is failing.", lg)
+
+
+# ---------------------------------------------------------------- this machine
+
+def http_json(url, timeout=15, data=None):
+    req = urllib.request.Request(url, data=data,
+                                 headers={"Content-Type": "application/json"} if data else {})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode())
+
+
+def docker_logs(cid, tail=20):
+    url = f"{DOCKER_URL}/containers/{cid}/logs?stdout=1&stderr=1&tail={tail}"
+    with urllib.request.urlopen(url, timeout=15) as r:
+        raw = r.read()
+    out, i = [], 0
+    # Non-TTY logs are framed: 1 byte stream, 3 zero bytes, 4 bytes length.
+    if raw[:1] in (b"\x01", b"\x02") and raw[1:4] == b"\0\0\0":
+        while i + 8 <= len(raw):
+            n = int.from_bytes(raw[i + 4:i + 8], "big")
+            out.append(raw[i + 8:i + 8 + n])
+            i += 8 + n
+        raw = b"".join(out)
+    text = ANSI.sub("", raw.decode(errors="replace"))
+    return "\n".join(line[:300] for line in text.splitlines()[-tail:])
+
+
+def check_local(f, state):
+    host = HOST_LABEL
+    # Containers, through the read-only socket proxy.
+    try:
+        listing = http_json(f"{DOCKER_URL}/containers/json?all=1")
+        containers, logs = [], {}
+        for item in listing:
+            ins = http_json(f"{DOCKER_URL}/containers/{item['Id']}/json")
+            st = ins["State"]
+            c = {"name": ins["Name"].lstrip("/"), "status": st["Status"],
+                 "health": (st.get("Health") or {}).get("Status", ""),
+                 "restarts": int(ins.get("RestartCount", 0)),
+                 "policy": ins["HostConfig"]["RestartPolicy"]["Name"] or "no",
+                 "exit": str(st.get("ExitCode", 0))}
+            containers.append(c)
+            bad = (c["status"] == "restarting"
+                   or (c["status"] == "running" and c["health"] == "unhealthy")
+                   or (c["status"] == "exited" and c["exit"] not in SIGNAL_EXIT))
+            if bad:
+                try:
+                    logs[c["name"]] = docker_logs(item["Id"])
+                except Exception as e:  # logs are a nice-to-have
+                    logs[c["name"]] = f"(could not read logs: {e})"
+        check_containers(f, host, containers, logs, state.get("restarts", {}))
+    except Exception as e:
+        f.issue(f"{host}:docker", host, f"{host}: Netwatch can't read Docker",
+                f"The Docker socket proxy did not answer: {e}")
+
+    # Network drives (CIFS) mounted on the host. Needs pid: host.
+    if LOCAL_MOUNTS:
+        try:
+            with open("/proc/1/mounts") as fh:
+                mounted = {line.split()[1] for line in fh if len(line.split()) > 2}
+            for m in LOCAL_MOUNTS:
+                if m not in mounted:
+                    f.issue(f"{host}:mount:{m}", host, f"{host}: {m} not mounted",
+                            f"The network drive {m} is not mounted on {host}. Containers that use it "
+                            f"see an empty folder. Fix with 'sudo mount -a' in WSL, then restart the "
+                            f"containers that use it (Open WebUI's knowledge folder, Kometa).")
+        except Exception as e:
+            f.issue(f"{host}:mounts", host, f"{host}: Netwatch can't read mounts", str(e))
+
+    # Disk space.
+    for label, path in LOCAL_DISKS:
+        try:
+            u = shutil.disk_usage(path)
+            pct = round(100 * u.used / u.total)
+            if pct >= DISK_WARN:
+                f.issue(f"{host}:disk:{label}", host, f"{host}: {label} disk {pct}% full",
+                        f"{label} on {host} is {pct}% full ({u.free / 1e9:.0f} GB free).")
+        except Exception as e:
+            f.issue(f"{host}:disk:{label}", host, f"{host}: can't check {label} disk", str(e))
+
+    # Nightly Open WebUI backup.
+    if BACKUP_DIR:
+        try:
+            files = [os.path.join(BACKUP_DIR, n) for n in os.listdir(BACKUP_DIR)]
+            newest = max((os.path.getmtime(p) for p in files), default=0)
+            age_h = (now() - newest) / 3600
+            if age_h > BACKUP_MAX_H:
+                when = dt.datetime.fromtimestamp(newest).strftime("%Y-%m-%d %H:%M") if newest else "never"
+                f.issue(f"{host}:llm-backup", host, f"{host}: Open WebUI backup is late",
+                        f"The newest Open WebUI backup is from {when} ({age_h:.0f} h ago). "
+                        f"It should run every night at 04:00 (llm-backup container).")
+        except Exception as e:
+            f.issue(f"{host}:llm-backup", host, f"{host}: can't check Open WebUI backups", str(e))
+
+    # The doorbell needs its model loaded all the time.
+    if OLLAMA_URL and EXPECT_LOADED:
+        try:
+            loaded = [m["name"] for m in http_json(f"{OLLAMA_URL}/api/ps").get("models", [])]
+            if EXPECT_LOADED not in loaded:
+                f.issue(f"{host}:ollama-model", host, f"{host}: doorbell model not loaded",
+                        f"Ollama has {', '.join(loaded) or 'no model'} loaded instead of {EXPECT_LOADED}, "
+                        f"so doorbell descriptions will be slow or fail. Fix: docker exec ollama.{host} "
+                        f"ollama stop <other model>, then ollama run --keepalive=-1s {EXPECT_LOADED} hello.")
+        except Exception as e:
+            f.issue(f"{host}:ollama", host, f"{host}: Ollama not answering", f"{OLLAMA_URL}: {e}")
+
+
+# ---------------------------------------------------------------- remote machines
+
+def ssh_key_path():
+    # Secrets on a Windows drive show as mode 777, which ssh refuses: copy to 600.
+    dst = "/tmp/netwatch_key"
+    if not os.path.exists(dst):
+        shutil.copyfile(SSH_KEY, dst)
+        os.chmod(dst, 0o600)
+    return dst
+
+
+def collect(target):
+    cmd = ["ssh", "-i", ssh_key_path(), "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+           "-o", "StrictHostKeyChecking=accept-new", "-o", f"UserKnownHostsFile={KNOWN_HOSTS}",
+           "-o", "LogLevel=ERROR", "-T", target]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=90, stdin=subprocess.DEVNULL)
+    if r.returncode != 0 or "@@role" not in r.stdout:
+        raise RuntimeError((r.stderr or r.stdout or f"exit {r.returncode}").strip()[:300])
+    sections, cur = {}, None
+    for line in r.stdout.splitlines():
+        if line.startswith("@@role ") or line.startswith("@@time "):
+            sections[line[2:6]] = line[7:].strip()
+        elif line == "@@end":
+            cur = None
+        elif line.startswith("@@"):
+            cur = line[2:].strip()
+            sections[cur] = []
+        elif cur is not None:
+            sections[cur].append(ANSI.sub("", line))
+    return sections
+
+
+def parse_ts(text):
+    m = re.search(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})", text)
+    if not m:
+        return None
+    return dt.datetime.strptime(f"{m.group(1)} {m.group(2)}", "%Y-%m-%d %H:%M:%S").timestamp()
+
+
+def check_remote(f, state, name, target):
+    try:
+        s = collect(target)
+    except Exception as e:
+        f.issue(f"{name}:ssh", name, f"{name}: Netwatch can't reach it",
+                f"The read-only check over SSH failed: {e}")
+        return
+    containers = []
+    for line in s.get("containers", []):
+        p = line.split("|")
+        if len(p) >= 6:
+            containers.append({"name": p[0].lstrip("/"), "status": p[1], "health": p[2],
+                               "restarts": int(p[3] or 0), "policy": p[4] or "no", "exit": p[5]})
+    logs, cur = {}, None
+    for line in s.get("logs", []):
+        if line.startswith("## "):
+            cur = line[3:].strip()
+            logs[cur] = ""
+        elif cur:
+            logs[cur] += line + "\n"
+    check_containers(f, name, containers, logs, state.get("restarts", {}))
+
+    for line in s.get("df", []):
+        p = line.split()
+        if len(p) >= 6 and p[4].endswith("%"):
+            pct = int(p[4].rstrip("%"))
+            if pct >= REMOTE_DISK_WARN:
+                f.issue(f"{name}:disk:{p[5]}", name, f"{name}: {p[5]} {pct}% full",
+                        f"{p[5]} on {name} is {pct}% full ({int(p[3]) / 1e6:.0f} GB free).")
+
+    if s.get("role") == "pi":
+        last = parse_ts(" ".join(s.get("nebula", [])))
+        if not last or now() - last > NIGHTLY_MAX_H * 3600:
+            f.issue(f"{name}:nebula", name, f"{name}: Pi-hole sync is late",
+                    "nebula-sync has not logged 'Sync completed' in the last "
+                    f"{NIGHTLY_MAX_H:.0f} h, so the two Pi-holes may differ. Check "
+                    "docker logs nebula-sync on the Pi (a 401 means a password changed).")
+        grav = " ".join(s.get("gravitylog", []))
+        last = parse_ts(grav)
+        if not last or now() - last > NIGHTLY_MAX_H * 3600 or "end" not in grav:
+            f.issue(f"{name}:gravity", name, f"{name}: blocklist update is late",
+                    f"The nightly blocklist (gravity) update log's last line is: {grav or 'missing'}.")
+
+    if s.get("role") == "nas" and "leases" in s:
+        check_devices(f, state, name, s)
+
+
+def check_devices(f, state, name, s):
+    known = {m.lower() for m in MAC.findall(" ".join(s.get("reservations", [])))}
+    seen = state.setdefault("seen_macs", {})
+    first_run = not state.get("devices_seeded")
+    for line in s.get("leases", []):
+        p = line.split()
+        if len(p) < 4:
+            continue
+        mac, ip, hostname = p[1].lower(), p[2], p[3]
+        if mac in known or mac in seen:
+            continue
+        seen[mac] = {"first": int(now()), "ip": ip, "name": hostname}
+        if first_run:
+            continue
+        private = int(mac[1], 16) & 2
+        kind = ("It uses a private (random) MAC address, which phones, tablets and guests' devices do."
+                if private else "It has a fixed hardware MAC address.")
+        f.event(name, f"New device on the network: {hostname if hostname != '*' else ip}",
+                f"A device not seen before got an address from the DHCP server: name "
+                f"'{hostname}', IP {ip}, MAC {mac}. {kind} If you don't recognise it, look it up in "
+                f"the Pi-hole DHCP page; add a reservation if it should stay.")
+    state["devices_seeded"] = True
+
+
+# ---------------------------------------------------------------- reporting
+
+def explain(item):
+    """Ask the local LLM for a short plain-English explanation; fall back to the facts."""
+    if not OLLAMA_URL:
+        return ""
+    prompt = (f"Monitoring finding on a home network:\n{item['detail']}\n")
+    if item["logs"]:
+        prompt += f"\nLast log lines:\n{item['logs'][-3000:]}\n"
+    prompt += ("\nIn 2 to 4 short sentences, plain Canadian English, no headings or lists: say what "
+               "is wrong, the likely cause if the logs show it (if they don't, say so), and what to "
+               "check first. Use only the facts above; don't guess commands or settings.")
+    body = json.dumps({"model": LLM_MODEL, "stream": False, "keep_alive": -1,
+                       "messages": [{"role": "user", "content": prompt}]}).encode()
+    try:
+        r = http_json(f"{OLLAMA_URL}/api/chat", timeout=180, data=body)
+        text = (r.get("message") or {}).get("content", "").strip()
+        text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+        return text
+    except Exception as e:
+        log(f"LLM explanation failed: {e}")
+        return ""
+
+
+def webhook_url():
+    with open(WEBHOOK_FILE) as fh:
+        text = fh.read()
+    m = re.search(r"https?://\S+", text)
+    if not m:
+        raise RuntimeError("no URL in the webhook file")
+    return m.group(0).strip("'\"")
+
+
+def send(title, message, dry):
+    payload = {"host": "Netwatch", "level": "info", "title": title, "message": message}
+    if dry:
+        log(f"[dry-run] {title}\n    {message}")
+        return
+    data = json.dumps(payload).encode()
+    req = urllib.request.Request(webhook_url(), data=data,
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    urllib.request.urlopen(req, timeout=15).read()
+    log(f"sent: {title}")
+
+
+def load_state():
+    try:
+        with open(STATE_FILE) as fh:
+            return json.load(fh)
+    except FileNotFoundError:
+        return {}
+
+
+def save_state(state):
+    tmp = STATE_FILE + ".tmp"
+    with open(tmp, "w") as fh:
+        json.dump(state, fh, indent=1, sort_keys=True)
+    os.replace(tmp, STATE_FILE)
+
+
+def run_once(dry=False):
+    state = load_state()
+    f = Findings()
+    check_local(f, state)
+    for r in REMOTES:
+        name, _, target = r.partition("=")
+        check_remote(f, state, name.strip(), target.strip())
+    state["restarts"] = {**state.get("restarts", {}), **f.restarts}
+
+    active = state.setdefault("issues", {})
+    stamp = dt.datetime.now().strftime("%a %H:%M")
+    for key, item in f.issues.items():
+        rec = active.setdefault(key, {"title": item["title"], "first": int(now()),
+                                      "runs": 0, "notified": False})
+        rec["runs"] += 1
+        if not rec["notified"] and rec["runs"] >= CONFIRM_RUNS:
+            text = explain(item)
+            msg = item["detail"] + (f"\n\n{text}" if text else "") + f"\n\n(Netwatch, {stamp})"
+            send(rec["title"], msg, dry)
+            rec["notified"] = True
+    for key in [k for k in active if k not in f.issues]:
+        rec = active.pop(key)
+        if rec.get("notified"):
+            send(rec["title"], f"Resolved: this is back to normal. (Netwatch, {stamp})", dry)
+    for ev in f.events:  # the facts say it all; no LLM needed
+        send(ev["title"], ev["detail"] + f"\n\n(Netwatch, {stamp})", dry)
+
+    state["last_run"] = int(now())
+    if not dry:
+        save_state(state)
+    log(f"run done: {len(f.issues)} problem(s), {len(f.events)} event(s)")
+    for key, item in f.issues.items():
+        log(f"  - {key}: {item['title']}")
+
+
+def main():
+    once = "--once" in sys.argv
+    dry = "--dry-run" in sys.argv
+    while True:
+        try:
+            run_once(dry)
+        except Exception:
+            log("run failed:\n" + traceback.format_exc())
+        if once:
+            return
+        time.sleep(INTERVAL_MIN * 60 - (time.time() % 60))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,79 @@
+
+# Netwatch: a quiet, read-only monitor. It reports problems to Home Assistant's
+# notification bell (machine health webhook, level info), with a short explanation
+# from the local LLM, and says nothing while everything is fine.
+# Checks: this machine's containers (stopped, restart loops, unhealthy), network
+# drives, disk space, the nightly Open WebUI backup, the doorbell model staying
+# loaded; remote machines over forced-command SSH keys (scripts/netwatch/collect.sh):
+# containers, disk space, Pi-hole sync and blocklist jobs, new devices on DHCP.
+# Secrets (git-ignored): ${SECRETSDIR}/netwatch_ssh_key (private key; its public half
+# goes in each remote's authorized_keys with restrict,command="...collect.sh <role>")
+# and ${SECRETSDIR}/netwatch_webhook (the HA webhook URL).
+# .env: NETWATCH_HOSTS=name=user@host,... (for example pi=user@address)
+# Test: docker exec netwatch.${HOST_NAME} env CONFIRM_RUNS=1 python3 /app/netwatch.py --once --dry-run
+services:
+  netwatch-dockerproxy:
+    container_name: netwatch-dockerproxy.${HOST_NAME}
+    hostname: netwatch-dockerproxy
+    image: tecnativa/docker-socket-proxy:v0.4.1
+    environment:
+      CONTAINERS: 1 # list, inspect and read logs only
+      POST: 0       # no starts, stops or changes
+    networks:
+      - netwatch
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false" # pinned
+
+  netwatch:
+    container_name: netwatch.${HOST_NAME}
+    hostname: netwatch
+    build: ${BASE_DIR}/scripts/netwatch
+    image: netwatch:local
+    pid: host # only to read /proc/1/mounts (are the network drives mounted on the host?)
+    depends_on:
+      - netwatch-dockerproxy
+    environment:
+      TZ: ${TZ}
+      HOST_LABEL: ${HOST_NAME}
+      INTERVAL_MIN: "15"
+      CONFIRM_RUNS: "2" # a problem must show in 2 checks in a row (30 min) before it's reported
+      NETWATCH_HOSTS: ${NETWATCH_HOSTS:-}
+      DOCKER_URL: http://netwatch-dockerproxy:2375
+      OLLAMA_URL: http://ollama.${HOST_NAME}:11434
+      LLM_MODEL: gemma4:e4b
+      EXPECT_LOADED_MODEL: gemma4:e4b # the doorbell descriptions need it loaded
+      LOCAL_MOUNTS: /mnt/m,/mnt/gillisnas
+      LOCAL_DISKS: "C:=/check/c,D:=/data,WSL=/"
+      BACKUP_DIR: /check/llm-backups
+      IGNORE_CONTAINERS: "" # regex of container names to skip
+    networks:
+      - netwatch
+      - mediaserver # to reach Ollama
+    secrets:
+      - netwatch_ssh_key
+      - netwatch_webhook
+    volumes:
+      - ${DOCKERDIR}/netwatch:/data
+      - ${DOCKERDIR}/_backups/openwebui:/check/llm-backups:ro
+      - /mnt/c/Users/Public:/check/c:ro # any folder on C: gives the drive's free space
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false" # local build
+
+networks:
+  netwatch:
+    name: netwatch
+    internal: true # the socket proxy has no route out
+
+secrets:
+  netwatch_ssh_key:
+    file: ${SECRETSDIR}/netwatch_ssh_key
+  netwatch_webhook:
+    file: ${SECRETSDIR}/netwatch_webhook

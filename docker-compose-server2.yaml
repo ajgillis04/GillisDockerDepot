@@ -134,6 +134,7 @@ include:
   - ${COMPOSE_DIR}/kometa.yaml # Plex collections; config in appdata/kometa (git-ignored)
   - ${COMPOSE_DIR}/llamacpp.yaml # Qwen4 for Gillis-Coder and Gillis-Professor
   - ${COMPOSE_DIR}/llm-backup.yaml
+  - ${COMPOSE_DIR}/netwatch.yaml # quiet read-only monitor, reports to the HA bell
 #  - ${COMPOSE_DIR}/mariadb.yaml
 #  - ${COMPOSE_DIR}/oauth.yaml
   - ${COMPOSE_DIR}/ollama.yaml

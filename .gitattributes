@@ -2,3 +2,4 @@
 # Shell scripts run inside Linux containers: keep LF even on Windows checkouts
 *.sh text eol=lf
 scripts/repo-updater/** text eol=lf
+scripts/netwatch/** text eol=lf
