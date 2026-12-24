@@ -4,7 +4,8 @@
 # It is meant to run only through a forced-command SSH key in authorized_keys, e.g.
 #   restrict,command="sh /path/to/GillisDockerDepot/scripts/netwatch/collect.sh pi" ssh-ed25519 AAAA... netwatch
 # The caller can't choose the command or pass input. Nothing here changes anything.
-# Roles: pi (Pi-hole replica: nebula-sync + gravity cron), nas (DHCP leases), generic.
+# Roles: pi (Pi-hole replica: nebula-sync + gravity cron), nas (DHCP leases),
+#        brainiac (Vaultwarden standby sync), generic. All roles: containers, disk, RAID.
 # ***********************************************************************************
 ROLE="${1:-generic}"
 PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/opt/bin
@@ -47,7 +48,7 @@ echo "@@end"
 echo "@@df"
 case "$ROLE" in
   nas) df -P 2>/dev/null | grep -E 'CACHEDEV[0-9]+_DATA$' ;;
-  *)   df -P / 2>/dev/null | tail -n +2 ;;
+  *)   df -P 2>/dev/null | grep '^/dev/' | grep -v '^/dev/loop' ;;
 esac
 echo "@@end"
 
@@ -60,6 +61,13 @@ if [ "$ROLE" = pi ]; then
   echo "@@end"
   echo "@@gravitylog"
   tail -n 1 "$HOME/pihole-update-primary-gravity.log" 2>/dev/null
+  echo "@@end"
+fi
+
+if [ "$ROLE" = brainiac ]; then
+  REPO=$(cd "$(dirname "$0")/../.." && pwd)
+  echo "@@vwsync"
+  tail -n 3 "$REPO/appdata/_backups/vaultwarden/sync.log" 2>/dev/null
   echo "@@end"
 fi
 

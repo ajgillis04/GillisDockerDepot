@@ -286,6 +286,17 @@ def check_remote(f, state, name, target):
             f.issue(f"{name}:gravity", name, f"{name}: blocklist update is late",
                     f"The nightly blocklist (gravity) update log's last line is: {grav or 'missing'}.")
 
+    if s.get("role") == "brainiac":
+        lines = [l for l in s.get("vwsync", []) if l.strip()]
+        last = lines[-1] if lines else ""
+        ok = [l for l in lines if " ok: " in l]
+        ts = parse_ts(ok[-1]) if ok else None
+        if "FAILED" in last or not ts or now() - ts > NIGHTLY_MAX_H * 3600:
+            f.issue(f"{name}:vwsync", name, f"{name}: Vaultwarden standby copy is stale",
+                    "The nightly copy of the password vault to the standby on Brainiac (03:30) "
+                    f"has not succeeded in the last {NIGHTLY_MAX_H:.0f} h. Last log line: "
+                    f"{last or 'none'}. Log: appdata/_backups/vaultwarden/sync.log on Brainiac.")
+
     if s.get("role") == "nas" and "leases" in s:
         check_devices(f, state, name, s)
 
