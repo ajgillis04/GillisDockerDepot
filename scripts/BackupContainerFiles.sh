@@ -64,6 +64,28 @@ START_LAST=""
 # Any others are reported in the email so new ones get noticed.
 NO_APPDATA_OK=""
 
+# Folders left out of the backup because the app regenerates them (caches, artwork,
+# thumbnails, camera recordings) or because they are the app's own backup copies.
+# One per line, "<appdata folder>:<path inside it>"; * works within a path part.
+# In delete mode they are also removed from the backup.
+EXCLUDE="
+plex:config/Plex Media Server/Cache
+plex:config/Plex Media Server/Media
+plex:config/Plex Media Server/Metadata
+plex:config/Plex Media Server/Codecs
+plex:config/Plex Media Server/Plug-in Support/Caches
+plex:config/Plex Media Server/Plug-in Support/Metadata Combination
+frigate:media
+tdarr:cache
+tdarr:app/server/Tdarr/Backups
+photoprism:storage/cache
+sonarr:config/MediaCover
+sonarr:config/Backups
+radarr:config/MediaCover
+radarr:config/Backups
+nextcloud:var/www/html/data/appdata_*/preview
+"
+
 ########################################
 # INTERNAL VARIABLES — DO NOT EDIT
 ########################################
@@ -119,6 +141,13 @@ done < <(find "$CONTAINER_DIR" -mindepth 1 -maxdepth 1 -type d | sort)
 # In start order. Stopping walks it backwards.
 CRITICAL_CONTAINERS=("${FIRST[@]}" "${MIDDLE[@]}" "${LAST[@]}")
 
+EXCL_ALL=()
+while IFS=: read -r c p; do [ -n "$c" ] && EXCL_ALL+=("--exclude=/appdata/$c/$p"); done <<< "$EXCLUDE"
+excl_for() {   # fills EXCL_ONE with the exclusions for one appdata folder
+    EXCL_ONE=()
+    while IFS=: read -r c p; do [ "$c" = "$1" ] && EXCL_ONE+=("--exclude=/$p"); done <<< "$EXCLUDE"
+}
+
 # Running containers with no appdata/<name> folder only get the live copy.
 NO_APPDATA=""
 for c in $RUNNING; do
@@ -133,6 +162,7 @@ if [[ "$1" == "test" ]]; then
     echo "Would stop and restart ${#CRITICAL_CONTAINERS[@]} containers, in this start order:"
     printf '  %s\n' "${CRITICAL_CONTAINERS[@]}"
     echo "Left running: $KEEP_RUNNING"
+    echo "Excluded paths: ${#EXCL_ALL[@]}"
     echo "Running with no appdata folder (live copy only): ${NO_APPDATA:- none} (known OK: ${NO_APPDATA_OK:-none})"
     exit 0
 fi
@@ -179,8 +209,8 @@ RSYNC_OPTS="-a"
 RSYNC_APPDATA_OPTS="-a"
 
 if [[ "$1" == "delete" ]]; then
-    RSYNC_OPTS="-a --delete"
-    RSYNC_APPDATA_OPTS="-a --delete"
+    RSYNC_OPTS="-a --delete --delete-excluded"
+    RSYNC_APPDATA_OPTS="-a --delete --delete-excluded"
     log "Delete mode enabled: destination will be mirrored."
 fi
 
@@ -191,7 +221,7 @@ fi
 # Does the slow copying with services still up, so the stopped pass below is short.
 log "Backing up $SRC_ROOT while containers run..."
 
-run_cmd rsync $RSYNC_OPTS "$SRC_ROOT/" "$BACKUP_ROOT/"
+run_cmd rsync $RSYNC_OPTS "${EXCL_ALL[@]}" "$SRC_ROOT/" "$BACKUP_ROOT/"
 if [ "$CMD_RC" = 0 ]; then
     log "Successfully backed up $SRC_ROOT"
 elif [ "$CMD_RC" = 24 ]; then
@@ -245,7 +275,8 @@ for CONTAINER in "${CRITICAL_CONTAINERS[@]}"; do
     BACKUP_PATH="$CONTAINER_DIR/$NAME"
     DEST_PATH="$BACKUP_DIR/$NAME/"
     log "Backing up $CONTAINER from $BACKUP_PATH to $DEST_PATH..."
-    run_cmd rsync $RSYNC_APPDATA_OPTS "$BACKUP_PATH/" "$DEST_PATH/"
+    excl_for "${CONTAINER%.*}"
+    run_cmd rsync $RSYNC_APPDATA_OPTS "${EXCL_ONE[@]}" "$BACKUP_PATH/" "$DEST_PATH/"
     if [ "$CMD_RC" = 0 ]; then
         log "Successfully backed up $CONTAINER"
     else

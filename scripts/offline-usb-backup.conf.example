@@ -1,0 +1,9 @@
+# Settings for scripts/offline-usb-backup.sh. Copy to the path in CONF at the top of the
+# script (default /share/homes/<admin>/.offline-backup.conf) and chmod 600 it: it holds
+# the Home Assistant webhook URL.
+USB_SERIAL=""   # cat /sys/bus/usb/devices/*/serial (match the drive's product name)
+SOURCES="/share/Media/Photos /share/Media/Music /share/homes /share/nextcloud /share/Backups/MyNAS/Docker"
+GUARD="/share/Media/Photos /share/Media/Music /share/homes /share/nextcloud"  # should rarely change
+KEEP=3          # snapshots kept on the drive
+GUARD_PCT=20    # stop if this % of GUARD files changed since the last snapshot
+WEBHOOK_URL=""  # HA webhook taking {host, level, title, message}; critical = phone

@@ -1,0 +1,87 @@
+# Home Assistant automation: alert when a QNAP NAS drive (QNAP integration sensors) fails or runs hot.
+# Copy into /config/automations/ and rename sensor.my_nas_* to your entity ids (Settings > Entities, filter 'drive').
+# Needs script.notify_andy-style phone script (title, message, data); change it to your notify service.
+- id: nas_drive_alerts
+  alias: "Alert - NAS drive health"
+  description: >
+    QNAP integration drive sensors (bays 3-8). A drive whose SMART status leaves OK
+    goes to the phone ,
+    quiet channel 00:00-08:00. A drive above 50 C (122 F; HA shows F) for 30 min
+    goes to the notification bell only. Unavailable/unknown (integration reloads) is ignored.
+  mode: queued
+
+  trigger:
+    - platform: state
+      id: status
+      entity_id: 
+        - sensor.my_nas_drive_0_3_status
+        - sensor.my_nas_drive_0_4_status
+        - sensor.my_nas_drive_0_5_status
+        - sensor.my_nas_drive_0_6_status
+        - sensor.my_nas_drive_0_7_status
+        - sensor.my_nas_drive_0_8_status
+      for: "00:05:00"
+    - platform: numeric_state
+      id: hot
+      entity_id:
+        - sensor.my_nas_drive_0_3_temperature
+        - sensor.my_nas_drive_0_4_temperature
+        - sensor.my_nas_drive_0_5_temperature
+        - sensor.my_nas_drive_0_6_temperature
+        - sensor.my_nas_drive_0_7_temperature
+        - sensor.my_nas_drive_0_8_temperature
+      above: 122
+      for: "00:30:00"
+
+  condition:
+    - condition: template
+      value_template: >
+        {{ trigger.id == 'hot' or
+           (trigger.to_state.state not in ['OK', 'unavailable', 'unknown']
+            and trigger.from_state is not none
+            and trigger.from_state.state not in ['unavailable', 'unknown']) }}
+
+  action:
+    - variables:
+        bay: "{{ trigger.entity_id | regex_findall_index('drive_0_(\\d+)_') }}"
+        title: >
+          {% if trigger.id == 'status' %}NAS drive {{ bay }} failing{% else %}NAS drive {{ bay }} hot{% endif %}
+        msg: >
+          {% if trigger.id == 'status' %}Drive in bay {{ bay }} reports status "{{ trigger.to_state.state }}" (was {{ trigger.from_state.state }}). Check Storage & Snapshots on the NAS and plan a replacement; the RAID can't lose another disk.
+          {% else %}Drive in bay {{ bay }} has been above 50 C for 30 min ({{ ((trigger.to_state.state | float(0) - 32) * 5 / 9) | round(0) | int }} C). Check the server room temperature and the NAS fans.{% endif %}
+    - service: logbook.log
+      data:
+        name: "NAS drives"
+        message: "{{ title }}: {{ msg }}"
+    - if: "{{ trigger.id == 'hot' }}"
+      then:
+        - service: persistent_notification.create
+          data:
+            title: "{{ title }}"
+            message: "{{ msg }}"
+            notification_id: "nas_drive_hot_{{ bay }}"
+        - stop: "temperature goes to the bell only"
+    - choose:
+        - conditions:
+            - condition: time
+              after: "00:00:00"
+              before: "08:00:00"
+          sequence:
+            - service: script.notify_andy
+              data:
+                title: "{{ title }} (overnight)"
+                message: "{{ msg }} ({{ now().strftime('%H:%M') }})"
+                data:
+                  channel: service_alerts_quiet
+                  importance: low
+                  priority: normal
+      default:
+        - service: script.notify_andy
+          data:
+            title: "{{ title }}"
+            message: "{{ msg }}"
+            data:
+              ttl: 0
+              priority: high
+              channel: alarm_stream
+              importance: high
