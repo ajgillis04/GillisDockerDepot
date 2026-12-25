@@ -107,6 +107,8 @@ if [ "$ROLE" = nas ]; then
   [ -f "$f" ] && echo "container $(stat -c %Y "$f") $(grep -o 'Script exited with status [0-9]*' "$f" | tail -1 | awk '{print $NF}') $(grep -o 'Failures detected: [0-9]*' "$f" | tail -1 | awk '{print $NF}')"
   f=/share/homes/GilAdmin/UserPhotosBackToMainPhotos.log
   [ -f "$f" ] && echo "photos $(stat -c %Y "$f") $(grep -c 'Run completed' "$f") $(grep -c 'ERROR' "$f")"
+  f=/share/homes/GilAdmin/offline-backup.status   # written by scripts/offline-usb-backup.sh
+  [ -f "$f" ] && echo "offline $(awk '{print $2}' "$f") $(cut -d' ' -f1 "$f") $(cut -d' ' -f3- "$f" | tr ' ' '_')"
   n=$(ls -t "$REPO"/appdata/homeassistant/config/backups/*.tar 2>/dev/null | head -1)
   [ -n "$n" ] && echo "homeassistant $(stat -c %Y "$n") $(basename "$n")"
   # Hybrid Backup Sync jobs: newest run folder and skipped-file count from its report.

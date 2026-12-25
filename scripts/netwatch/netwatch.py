@@ -402,6 +402,17 @@ def check_backups(f, name, lines):
                         f"The last run of '{job}' ({when}) skipped {skipped} file(s), which is why it "
                         f"reports 'finished with errors'. First one: {first}")
             continue
+        if kind == "offline":
+            result = p[2] if len(p) > 2 else "?"
+            detail = " ".join(p[3:]).replace("_", " ")
+            if age_h > 35 * 24:
+                f.issue(f"{name}:backup:offline", name, f"{name}: offline USB backup is late",
+                        f"The monthly offline USB backup last ran {when}. It runs on the 1st at 10:00 "
+                        "(scripts/offline-usb-backup.sh, log offline-backup.log in GilAdmin's home).")
+            if result != "ok":
+                f.issue(f"{name}:backup:offline:{result}", name, f"{name}: offline USB backup {result}",
+                        f"The offline USB backup on {when} ended '{result}': {detail}")
+            continue
         label = {"container": "weekly container backup", "photos": "weekly photo copy",
                  "homeassistant": "Home Assistant backup"}.get(kind, kind)
         if age_h > WEEKLY_MAX_H:
