@@ -3,6 +3,7 @@
 # Adjust these paths and email before using in production
 LOG="/path/to/logs/UserPhotosBackToMainPhotos.log"
 MAILTO="your_email@example.com"
+DELETE_OLD=no   # yes = delete Nextcloud copies older than 3 years that are identical in the library
 ERRORS=0
 
 # Reset log at start of run and add timestamp header
@@ -33,16 +34,22 @@ sync_photos() {
       ERRORS=1
     fi
 
-    # Scan for files older than 3 years not present in DEST
+    # Files older than 3 years: delete the Nextcloud copy only when the library holds an
+    # identical copy (byte-for-byte, cmp). Until DELETE_OLD=yes it only lists what it would delete.
     OLDFLAG="/tmp/UserPhotosBackToMainPhotos.$USER.oldflag"
     rm -f "$OLDFLAG"
-    find "$SRC" -type f -mtime +1095 ! -path "*/.@__thumb/*" 2>/dev/null | while read FILE; do
-      RELPATH=$(realpath --relative-to="$SRC" "$FILE")
-      if [ -f "$DEST/$RELPATH" ]; then
-        rm "$FILE"
-        echo "$(date '+%Y-%m-%d %H:%M:%S') Deleted old file: $FILE" >> "$LOG"
+    find "$SRC" -type f -mtime +1095 ! -path "*/.@__thumb/*" 2>/dev/null | while read -r FILE; do
+      RELPATH="${FILE#$SRC}"   # QNAP has no realpath; SRC ends in /
+      TARGET="$DEST$RELPATH"
+      if [ -f "$TARGET" ] && cmp -s "$FILE" "$TARGET"; then
+        if [ "$DELETE_OLD" = yes ]; then
+          rm "$FILE"
+          echo "$(date '+%Y-%m-%d %H:%M:%S') Deleted old file (identical copy in library): $FILE" >> "$LOG"
+        else
+          echo "$(date '+%Y-%m-%d %H:%M:%S') Would delete (identical copy in library): $FILE" >> "$LOG"
+        fi
       else
-        echo "$(date '+%Y-%m-%d %H:%M:%S') OLD file not in DEST: $FILE" >> "$LOG"
+        echo "$(date '+%Y-%m-%d %H:%M:%S') OLD file not in DEST (missing or different): $FILE" >> "$LOG"
         # This loop runs in a subshell (find | while), so setting ERRORS here would be lost.
         touch "$OLDFLAG"
       fi
