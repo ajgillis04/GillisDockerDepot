@@ -55,8 +55,6 @@ networks:
 secrets:
   awl_cf_token:
     file: ${SECRETSDIR}/awl_cf_token
-  basic_auth_credentials:
-    file: ${SECRETSDIR}/basic_auth_credentials
   cf_dns_api_token:
     file: ${SECRETSDIR}/cf_dns_api_token
   cf_email:
@@ -87,8 +85,6 @@ secrets:
     file: ${SECRETSDIR}/nextcloud_mysql_password
   mineos_password:
     file: ${SECRETSDIR}/mineos_password
-  oauth_secrets:
-    file: ${SECRETSDIR}/oauth_secrets
   pia_password:
     file: ${SECRETSDIR}/pia_password
   pia_username:
@@ -107,8 +103,6 @@ secrets:
     file: ${SECRETSDIR}/spotify_client_id
   spotify_client_secret:
     file: ${SECRETSDIR}/spotify_client_secret
-  traefik_forward_auth:
-    file: ${SECRETSDIR}/traefik_forward_auth
   tautulli_user:
     file: ${SECRETSDIR}/tautulli_user
   tautulli_user_pass:
@@ -123,7 +117,6 @@ include:
   - ${COMPOSE_DIR}/bazarr.yaml
   - ${COMPOSE_DIR}/cleanuparr.yaml # removes stalled torrents (added 2026-11-19)
   - ${COMPOSE_DIR}/repo-updater.yaml # monthly update email + upgrade page (setup: see the file)
-#  - ${COMPOSE_DIR}/traefik-certs-dumper.yaml
 #  - ${COMPOSE_DIR}/cloudflare-ddns.yaml # off 2026-12-04: Starlink (CGNAT) has no own public IP, and the tunnel needs none; its config.json was never made
 #  - ${COMPOSE_DIR}/dozzle.yaml
   - ${COMPOSE_DIR}/guacamole.yaml
@@ -134,7 +127,6 @@ include:
   - ${COMPOSE_DIR}/maintainerr.yaml # Plex cleanup rules (added 2026-12-04); .env MAINTAINERR_PORT
   - ${COMPOSE_DIR}/mariadb.yaml
 #  - ${COMPOSE_DIR}/nextcloud.yaml # not used on TheIgloo (Andy, 2026-12-04); its data is on 31.0.2, so upgrade one major at a time if it's turned back on
-#  - ${COMPOSE_DIR}/oauth.yaml
 #  - ${COMPOSE_DIR}/overseerr.yaml
   - ${COMPOSE_DIR}/photoprism.yaml # family photos (added 2026-12-20)
 #  - ${COMPOSE_DIR}/pihole.yaml
@@ -149,7 +141,6 @@ include:
   - ${COMPOSE_DIR}/tautulli.yaml
 # - ${COMPOSE_DIR}/tdarr.yaml
 # - ${COMPOSE_DIR}/tdarr_node.yaml
-#  - ${COMPOSE_DIR}/traefik.yaml
 #  - ${COMPOSE_DIR}/transmission-openvpn.yaml  # replaced by gluetun + transmission (prepared 2026-11-08); kept for rollback
   - ${COMPOSE_DIR}/gluetun.yaml       # before the first "up", follow the switch-over steps in gluetun.yaml
   - ${COMPOSE_DIR}/transmission.yaml

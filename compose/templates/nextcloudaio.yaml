@@ -9,7 +9,7 @@ volumes:
 services:
   nextcloud:
     container_name: nextcloud-aio-mastercontainer # cannot use .${HOSTNAME} nextcloud-aio very picky on naming
-    hostname: nextcloud.${HOST_NAME}.local
+    hostname: nextcloud.${HOST_NAME}.lan
     image: nextcloud/all-in-one:latest
     environment:
       APACHE_PORT: 11000

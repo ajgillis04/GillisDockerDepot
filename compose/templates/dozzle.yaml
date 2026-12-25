@@ -2,7 +2,7 @@
 services:
   dozzle:
     container_name: dozzle.${HOST_NAME}
-    hostname: dozzle.${HOST_NAME}.local
+    hostname: dozzle.${HOST_NAME}.lan
     image: amir20/dozzle:latest
     environment:
       TZ: ${TZ}
@@ -23,16 +23,9 @@ services:
     security_opt:
       - no-new-privileges:true
     labels:
-      - "traefik.enable=true"
-      ## HTTP Routers
-      - "traefik.http.routers.dozzle-rtr.entrypoints=https"
-      ## Middlewares
-      - "traefik.http.routers.dozzle-rtr.rule=Host(`dozzle.${DOMAINNAME}`)"
-      - "traefik.http.routers.dozzle-rtr.middlewares=chain-oauth@file"
-      ## Docker Network
-      - "traefik.docker.network=mediaserver"
-      ## HTTP Services
-      - "traefik.http.routers.dozzle-rtr.service=dozzle-svc"
-      - "traefik.http.services.dozzle-svc.loadbalancer.server.port=8080"
-      ## Watchtower enabled?
       - "com.centurylinklabs.watchtower.enable=true"
+      - "homepage.group=Monitoring"
+      - "homepage.name=Dozzle"
+      - "homepage.icon=dozzle.png"
+      - "homepage.href=https://dozzle.${DOMAINNAME}/"
+      - "homepage.description=Live container logs"

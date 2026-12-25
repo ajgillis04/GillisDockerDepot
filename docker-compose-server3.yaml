@@ -54,8 +54,6 @@ networks:
 secrets:
   awl_cf_token:
     file: ${SECRETSDIR}/awl_cf_token
-  basic_auth_credentials:
-    file: ${SECRETSDIR}/basic_auth_credentials
   cf_dns_api_token:
     file: ${SECRETSDIR}/cf_dns_api_token
   cf_email:
@@ -82,8 +80,6 @@ secrets:
 #    file: ${SECRETSDIR}/maria_user_password
   mineos_password:
     file: ${SECRETSDIR}/mineos_password
-  oauth_secret:
-    file: ${SECRETSDIR}/oauth_secret
   pia_password:
     file: ${SECRETSDIR}/pia_password
   pia_username:
@@ -104,8 +100,6 @@ secrets:
     file: ${SECRETSDIR}/spotify_client_id
   spotify_client_secret:
     file: ${SECRETSDIR}/spotify_client_secret
-  traefik_forward_auth:
-    file: ${SECRETSDIR}/traefik_forward_auth
   tautulli_user:
     file: ${SECRETSDIR}/tautulli_user
   tautulli_user_pass:
@@ -124,7 +118,6 @@ include:
 #   - ${COMPOSE_DIR}/calibre-web.yaml
 #   - ${COMPOSE_DIR}/calibre.yaml
   - ${COMPOSE_DIR}/repo-updater.yaml # monthly update email + upgrade page (setup: see the file)
-#   - ${COMPOSE_DIR}/traefik-certs-dumper.yaml
 #   - ${COMPOSE_DIR}/chowdown.yaml
 #   - ${COMPOSE_DIR}/cloudflare-ddns.yaml
 #   - ${COMPOSE_DIR}/cloudflare-ddnsawl.yaml
@@ -141,7 +134,6 @@ include:
 #   - ${COMPOSE_DIR}/musicbrainz.yaml
   - ${COMPOSE_DIR}/nebula-sync.yaml
 #   - ${COMPOSE_DIR}/nextcloud.yaml
-#   - ${COMPOSE_DIR}/oauth.yaml
 #   - ${COMPOSE_DIR}/overseerr.yaml
 #   - ${COMPOSE_DIR}/photoprism.yaml
 #   - ${COMPOSE_DIR}/php-apache-awl.yaml
@@ -163,7 +155,6 @@ include:
 #  - ${COMPOSE_DIR}/tautulli.yaml
 #  - ${COMPOSE_DIR}/tdarr.yaml
 #  - ${COMPOSE_DIR}/tdarr_node.yaml # Don't run a node on the same server as Tdarr; Tdarr already has a node inside.
-#  - ${COMPOSE_DIR}/traefik.yaml
 #  - ${COMPOSE_DIR}/transmission-openvpn.yaml
 #  - ${COMPOSE_DIR}/unbound.yaml
 #  - ${COMPOSE_DIR}/vaultwarden.yaml

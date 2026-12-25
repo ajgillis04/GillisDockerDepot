@@ -1,7 +1,7 @@
 services:
   nzbhydra2:
     container_name: nzbhydra2.${HOST_NAME}
-    hostname: nzbhydra2.${HOST_NAME}.local
+    hostname: nzbhydra2.${HOST_NAME}.lan
     image: binhex/arch-nzbhydra2:latest
     environment:
       TZ: ${TZ}

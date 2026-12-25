@@ -83,8 +83,6 @@ secrets:
 #    file: ${SECRETSDIR}/maria_user_password
   mineos_password:
     file: ${SECRETSDIR}/mineos_password
-  oauth_secret:
-    file: ${SECRETSDIR}/oauth_secret
   pia_password:
     file: ${SECRETSDIR}/pia_password
   pia_username:
@@ -97,8 +95,6 @@ secrets:
     file: ${SECRETSDIR}/plex_claim
   plex_token:
     file: ${SECRETSDIR}/plex_token
-  traefik_forward_auth:
-    file: ${SECRETSDIR}/traefik_forward_auth
   tautulli_user:
     file: ${SECRETSDIR}/tautulli_user
   tautulli_user_pass:
@@ -110,11 +106,7 @@ secrets:
   vaultwarden_admin_token:
     file: ${SECRETSDIR}/vaultwarden_admin_token
 
-  # Used by transmission-openvpn, oauth and traefik
-  basic_auth_credentials:
-    file: ${SECRETSDIR}/basic_auth_credentials
-  oauth_secrets:
-    file: ${SECRETSDIR}/oauth_secrets
+  # Used by transmission-openvpn
   rpc_creds:
     file: ${SECRETSDIR}/rpc_creds
 
@@ -124,7 +116,6 @@ include:
   #  - ${COMPOSE_DIR}/bookbounty.yaml
   #  - ${COMPOSE_DIR}/calibre-web.yaml
   #  - ${COMPOSE_DIR}/calibre.yaml
-  #  - ${COMPOSE_DIR}/traefik-certs-dumper.yaml
   #  - ${COMPOSE_DIR}/chowdown.yaml
   #  - ${COMPOSE_DIR}/cloudflare-ddns.yaml
   #  - ${COMPOSE_DIR}/cloudflare-ddnsawl.yaml
@@ -139,7 +130,6 @@ include:
   #  - ${COMPOSE_DIR}/mariadb.yaml
   #  - ${COMPOSE_DIR}/mineos.yaml
   #  - ${COMPOSE_DIR}/nextcloud.yaml
-  #  - ${COMPOSE_DIR}/oauth.yaml
   #  - ${COMPOSE_DIR}/overseerr.yaml
   #  - ${COMPOSE_DIR}/photoprism.yaml
   #  - ${COMPOSE_DIR}/php-apache.yaml
@@ -156,7 +146,6 @@ include:
   #  - ${COMPOSE_DIR}/sonarr.yaml
   #  - ${COMPOSE_DIR}/tautulli.yaml
   #  - ${COMPOSE_DIR}/tdarr.yaml
-  #  - ${COMPOSE_DIR}/traefik.yaml
   #  - ${COMPOSE_DIR}/transmission-openvpn.yaml  # older all-in-one; gluetun + transmission replace it
   #  - ${COMPOSE_DIR}/gluetun.yaml       # VPN shared by transmission and soulseek
   #  - ${COMPOSE_DIR}/transmission.yaml  # needs gluetun.yaml
@@ -189,7 +178,6 @@ include:
   #  - ${COMPOSE_DIR}/syncthing.yaml
   #  - ${COMPOSE_DIR}/tailscale.yaml
   #  - ${COMPOSE_DIR}/tdarr_node.yaml
-  #  - ${COMPOSE_DIR}/traefik-cloudflare-companion.yaml
   #  - ${COMPOSE_DIR}/unbound.yaml
   #  - ${COMPOSE_DIR}/uptimekuma.yaml
   #  - ${COMPOSE_DIR}/wordpress_example.yaml

@@ -6,7 +6,7 @@
 services:
   motioneye:
     container_name: motioneye.${HOST_NAME}
-    hostname: motioneye.${HOST_NAME}.local
+    hostname: motioneye.${HOST_NAME}.lan
     image: ccrisan/motioneye:master-amd64
     environment:
       PUID: ${PUID}

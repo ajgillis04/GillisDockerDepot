@@ -68,8 +68,6 @@ networks:
 secrets:
   awl_cf_token:
     file: ${SECRETSDIR}/awl_cf_token
-  basic_auth_credentials:
-    file: ${SECRETSDIR}/basic_auth_credentials
   cf_dns_api_token:
     file: ${SECRETSDIR}/cf_dns_api_token
   cf_email:
@@ -100,8 +98,6 @@ secrets:
     file: ${SECRETSDIR}/nextcloud_mysql_password
   mineos_password:
     file: ${SECRETSDIR}/mineos_password
-  oauth_secrets:
-    file: ${SECRETSDIR}/oauth_secrets
   pia_password:
     file: ${SECRETSDIR}/pia_password
   pia_username:
@@ -122,8 +118,6 @@ secrets:
     file: ${SECRETSDIR}/spotify_client_secret
   storiesbeyondstone_cf_token:
     file: ${SECRETSDIR}/storiesbeyondstone_cf_token
-  traefik_forward_auth:
-    file: ${SECRETSDIR}/traefik_forward_auth
   tautulli_user:
     file: ${SECRETSDIR}/tautulli_user
   tautulli_user_pass:

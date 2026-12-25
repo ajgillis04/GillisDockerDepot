@@ -2,7 +2,7 @@
 services:
   php-apache:
     container_name: php-apache.${HOST_NAME}
-    hostname: php-apache.${HOST_NAME}.local
+    hostname: php-apache.${HOST_NAME}.lan
     image: php:apache
     environment:
       TZ: ${TZ}
@@ -26,17 +26,4 @@ services:
     security_opt:
       - no-new-privileges:true
     labels:
-      - "traefik.enable=true"
-      ## HTTP Routers
-      - "traefik.http.routers.php-apache-rtr.entrypoints=https"
-      - "traefik.http.routers.php-apache-rtr.rule=Host(`www.${DOMAINNAME}`) || Host(`${DOMAINNAME}`)"
-      - "traefik.http.routers.php-apache-rtr.tls=true"
-      ## Middlewares
-      - "traefik.http.routers.php-apache-rtr.middlewares=chain-no-auth@file"
-      ## Docker Network
-      - "traefik.docker.network=mediaserver"
-      ## HTTP Services
-      - "traefik.http.routers.php-apache-rtr.service=php-apache-svc"
-      - "traefik.http.services.php-apache-svc.loadbalancer.server.port=80"
-      ## Watchtower enable?
       - "com.centurylinklabs.watchtower.enable=true"

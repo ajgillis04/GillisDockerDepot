@@ -15,7 +15,7 @@ SERVICES_CONFIG_FILE="${DOCKERDIR}/homepage/app/config/services.yaml"
 
 # Define your service groups
 media_list=("sonarr" "radarr" "bazarr" "lidarr" "overseerr" "tautulli" "plex" "tdarr" "sabnzbd" "prowlarr")
-infrastructure_list=("traefik" "php-apache-gillisonline" "php-apache-awl" "portainer" "guacamole")
+infrastructure_list=("php-apache-gillisonline" "php-apache-awl" "portainer" "guacamole")
 network_list=("pihole")
 utility_list=("dozzle" "vaultwarden")
 

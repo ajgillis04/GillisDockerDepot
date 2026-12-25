@@ -72,8 +72,6 @@ secrets:
     file: ${SECRETSDIR}/guac_mysql_user
   guac_mysql_password:
     file: ${SECRETSDIR}/guac_mysql_password
-  basic_auth_credentials:
-    file: ${SECRETSDIR}/basic_auth_credentials
   maria_root_password:
     file: ${SECRETSDIR}/maria_root_password
 #  maria_user:
@@ -82,8 +80,6 @@ secrets:
 #    file: ${SECRETSDIR}/maria_user_password
   mineos_password:
     file: ${SECRETSDIR}/mineos_password
-  oauth_secret:
-    file: ${SECRETSDIR}/oauth_secret
   pia_password:
     file: ${SECRETSDIR}/pia_password
   pia_username:
@@ -96,8 +92,6 @@ secrets:
     file: ${SECRETSDIR}/plex_claim
   plex_token:
     file: ${SECRETSDIR}/plex_token
-  traefik_forward_auth:
-    file: ${SECRETSDIR}/traefik_forward_auth
   tautulli_user:
     file: ${SECRETSDIR}/tautulli_user
   tautulli_user_pass:
@@ -121,7 +115,6 @@ include:
 #  - ${COMPOSE_DIR}/grampsweb_celery.yaml
 #  - ${COMPOSE_DIR}/jaegertracing.yaml
 #  - ${COMPOSE_DIR}/mariadb.yaml
-#  - ${COMPOSE_DIR}/oauth.yaml
 #  - ${COMPOSE_DIR}/opentelemetry.yaml
 #  - ${COMPOSE_DIR}/orbital-sync.yaml
 #  - ${COMPOSE_DIR}/phpmyadmin.yaml
@@ -137,8 +130,6 @@ include:
   - ${COMPOSE_DIR}/speaches.yaml # voice: Whisper speech-to-text and Kokoro text-to-speech
   - ${COMPOSE_DIR}/tdarr_node.yaml # Don't run a node on the same server as Tdarr; Tdarr already has a node inside.
   - ${COMPOSE_DIR}/vaultwarden-standby.yaml # nightly copy of the live vault from GillisNAS; see scripts/vaultwarden-standby-sync.sh
-#  - ${COMPOSE_DIR}/traefik.yaml
-#  - ${COMPOSE_DIR}/traefik-cloudflare-companion.yaml
   - ${COMPOSE_DIR}/watchtower.yaml
 #  - ${COMPOSE_DIR}/wireguard.yaml
 #  - ${COMPOSE_DIR}/wud.yaml

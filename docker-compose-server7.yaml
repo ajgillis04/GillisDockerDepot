@@ -54,8 +54,6 @@ networks:
 # *************************** SECRETS ******************************************
 # Put any secrets used across containers here. All others go in the individual YAML files
 secrets:
-  basic_auth_credentials:
-    file: ${SECRETSDIR}/basic_auth_credentials
   cf_dns_api_token:
     file: ${SECRETSDIR}/cf_dns_api_token
   cf_email:

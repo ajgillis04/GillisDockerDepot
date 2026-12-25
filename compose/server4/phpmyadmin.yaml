@@ -2,7 +2,7 @@
 services:
   phpmyadmin:
     container_name: phpmyadmin.${HOST_NAME}
-    hostname: phpmyadmin.${HOST_NAME}.local
+    hostname: phpmyadmin.${HOST_NAME}.lan
     image: phpmyadmin/phpmyadmin:latest
     links:
       - mariadb:db
@@ -24,18 +24,10 @@ services:
     security_opt:
       - no-new-privileges:true
     labels:
-      - "traefik.enable=true"
-      ## HTTP Routers
-      - "traefik.http.routers.phpmyadmin-rtr.entrypoints=https"
-      - "traefik.http.routers.phpmyadmin-rtr.rule=Host(`pma.${DOMAINNAME}`)"
-      - "traefik.http.routers.phpmyadmin-rtr.tls.options=tls-opts@file"
-      ## Middlewares
-      - "traefik.http.routers.phpmyadmin-rtr.middlewares=chain-oauth@file"
-      ## Docker Network
-      - "traefik.docker.network=mediaserver"
-      ## HTTP Services
-      - "traefik.http.routers.phpmyadmin-rtr.service=phpmyadmin-svc"
-      - "traefik.http.services.phpmyadmin-svc.loadbalancer.server.port=80"
-      ## Watchtower enable?
       - "com.centurylinklabs.watchtower.enable=true"
+      - "homepage.group=Infrastructure"
+      - "homepage.name=phpMyAdmin"
+      - "homepage.icon=phpmyadmin.png"
+      - "homepage.href=https://pma.${DOMAINNAME}/"
+      - "homepage.description=Database admin"
 

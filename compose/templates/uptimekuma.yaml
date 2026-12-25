@@ -2,7 +2,7 @@
 services:
   uptime-kuma:
     container_name: uptimekuma.${HOST_NAME}
-    hostname: uptimekuma.${HOST_NAME}.local
+    hostname: uptimekuma.${HOST_NAME}.lan
     image: louislam/uptime-kuma:latest
     environment:
       TZ: ${TZ}

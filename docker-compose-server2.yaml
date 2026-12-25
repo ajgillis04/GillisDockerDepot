@@ -80,8 +80,6 @@ secrets:
     file: ${SECRETSDIR}/guac_mysql_user
   guac_mysql_password:
     file: ${SECRETSDIR}/guac_mysql_password
-  basic_auth_credentials:
-    file: ${SECRETSDIR}/basic_auth_credentials
   maria_root_password:
     file: ${SECRETSDIR}/maria_root_password
 #  maria_user:
@@ -90,8 +88,6 @@ secrets:
 #    file: ${SECRETSDIR}/maria_user_password
   mineos_password:
     file: ${SECRETSDIR}/mineos_password
-  oauth_secret:
-    file: ${SECRETSDIR}/oauth_secret
   pia_password:
     file: ${SECRETSDIR}/pia_password
   pia_username:
@@ -104,8 +100,6 @@ secrets:
     file: ${SECRETSDIR}/plex_claim
   plex_token:
     file: ${SECRETSDIR}/plex_token
-  traefik_forward_auth:
-    file: ${SECRETSDIR}/traefik_forward_auth
   tautulli_user:
     file: ${SECRETSDIR}/tautulli_user
   tautulli_user_pass:
@@ -136,7 +130,6 @@ include:
   - ${COMPOSE_DIR}/llm-backup.yaml
   - ${COMPOSE_DIR}/netwatch.yaml # quiet read-only monitor, reports to the HA bell
 #  - ${COMPOSE_DIR}/mariadb.yaml
-#  - ${COMPOSE_DIR}/oauth.yaml
   - ${COMPOSE_DIR}/ollama.yaml
 #  - ${COMPOSE_DIR}/opentelemetry.yaml
   - ${COMPOSE_DIR}/openwebui.yaml
@@ -151,8 +144,6 @@ include:
 #  - ${COMPOSE_DIR}/sonarr.yaml
 #  - ${COMPOSE_DIR}/tdarr.yaml
 #  - ${COMPOSE_DIR}/tdarr_node.yaml # Off 2026-12: the GPU went to Qwen4; the other Tdarr nodes cover it. Turn on for a big job.
-#  - ${COMPOSE_DIR}/traefik.yaml
-#  - ${COMPOSE_DIR}/traefik-cloudflare-companion.yaml
   - ${COMPOSE_DIR}/watchtower.yaml
 #  - ${COMPOSE_DIR}/wireguard.yaml
 #  - ${COMPOSE_DIR}/wud.yaml # replaced by Watchtower (nickfedor fork works with current Docker) 2026-11

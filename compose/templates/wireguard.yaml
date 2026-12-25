@@ -8,7 +8,7 @@
   services:
     wireguard:
       container_name: wireguard.${HOST_NAME}
-      hostname: wireguard.${HOST_NAME}.local
+      hostname: wireguard.${HOST_NAME}.lan
       image: lscr.io/linuxserver/wireguard:latest
       cap_add:
         - NET_ADMIN
@@ -36,6 +36,5 @@
       security_opt:
         - no-new-privileges:true
       labels:
-        #- "traefik.http.routers.wg.rule=Host(`vpn.${DOMAINNAME}`)"
         ## Watchtower Enable
         - "com.centurylinklabs.watchtower.enable=true"

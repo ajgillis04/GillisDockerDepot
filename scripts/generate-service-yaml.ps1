@@ -103,17 +103,6 @@ services:
     security_opt:
       - no-new-privileges:true
     labels:
-      - "traefik.enable=true"
-      ## HTTP Routers
-      - "traefik.http.routers.SERVICE_NAME-rtr.entrypoints=https"
-      ## Middlewares
-      - "traefik.http.routers.SERVICE_NAME-rtr.rule=Host(`SERVICE_NAME${HOST_SUFFIX}.${DOMAINNAME}`)"
-      - "traefik.http.routers.SERVICE_NAME-rtr.middlewares=chain-oauth@file"
-      ## Docker Network
-      - "traefik.docker.network=mediaserver"
-      ## HTTP Services
-      - "traefik.http.routers.SERVICE_NAME-rtr.service=SERVICE_NAME-svc"
-      - "traefik.http.services.SERVICE_NAME-svc.loadbalancer.server.port=80"
       ## Watchtower enabled?
       - "com.centurylinklabs.watchtower.enable=true"
 '@
