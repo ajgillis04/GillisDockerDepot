@@ -12,7 +12,7 @@ services:
     networks:
       - mediaserver
     ports:
-      - "${PHP-APACHE_PORT}:80"
+      - "${PHP_APACHE_PORT}:80"
     logging:
       driver: json-file
       options:
