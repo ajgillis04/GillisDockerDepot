@@ -85,3 +85,66 @@ if [ "$ROLE" = nas ] && [ -n "$PIHOLE" ]; then
   d exec "$PIHOLE" pihole-FTL --config dhcp.hosts
   echo "@@end"
 fi
+
+# Containers that share another container's network (e.g. behind Gluetun): does the
+# network owner still exist, and do they still have a VPN route (tun*/wg*)?
+echo "@@vpnroutes"
+[ -n "$IDS" ] && d inspect --format '{{.Name}} {{.HostConfig.NetworkMode}} {{.State.Status}}' $IDS | while read -r name mode status; do
+  case "$mode" in container:*) ;; *) continue ;; esac
+  [ "$status" = running ] || continue
+  owner=${mode#container:}
+  ostate=$(d inspect --format '{{.State.Status}}' "$owner" 2>/dev/null)
+  ifaces=$(d exec "${name#/}" cat /proc/net/route 2>/dev/null | awk 'NR>1 {print $1}' | sort -u | tr '\n' ',')
+  echo "${name#/} ${ostate:-missing} ${ifaces:-none}"
+done
+echo "@@end"
+
+if [ "$ROLE" = nas ]; then
+  REPO=$(cd "$(dirname "$0")/../.." && pwd)
+  # Weekly backups: "<name> <mtime epoch> <detail>"
+  echo "@@backups"
+  f=/share/Backups/GillisNAS/Docker/GillisDockerDepot/backup_log.txt
+  [ -f "$f" ] && echo "container $(stat -c %Y "$f") $(grep -o 'Script exited with status [0-9]*' "$f" | tail -1 | awk '{print $NF}') $(grep -o 'Failures detected: [0-9]*' "$f" | tail -1 | awk '{print $NF}')"
+  f=/share/homes/GilAdmin/UserPhotosBackToMainPhotos.log
+  [ -f "$f" ] && echo "photos $(stat -c %Y "$f") $(grep -c 'Run completed' "$f") $(grep -c 'ERROR' "$f")"
+  n=$(ls -t "$REPO"/appdata/homeassistant/config/backups/*.tar 2>/dev/null | head -1)
+  [ -n "$n" ] && echo "homeassistant $(stat -c %Y "$n") $(basename "$n")"
+  # Hybrid Backup Sync jobs: newest run folder and skipped-file count from its report.
+  for j in /share/CACHEDEV1_DATA/.qpkg/HybridBackup/data/system/nas/*/; do
+    last=$(ls -d "$j"20* 2>/dev/null | sort | tail -1)
+    [ -n "$last" ] || continue
+    csv="$last/Filtered and Skipped files.CSV"
+    name=$(head -1 "$csv" 2>/dev/null | sed -n 's/^\[\(.*\)\].*/\1/p' | tr ' ' '_')
+    skipped=$(grep -o 'Skipped files:[0-9]*' "$csv" 2>/dev/null | cut -d: -f2)
+    first=$(grep ',Skipped,' "$csv" 2>/dev/null | head -1 | cut -c1-200 | tr ' ' '_')
+    echo "hbs:${name:-$(basename "$j")} $(stat -c %Y "$last") ${skipped:-0} ${first}"
+  done
+  echo "@@end"
+
+  # Syncthing (off-site copy): the API key stays inside the container.
+  ST=$(d ps --format '{{.Names}}' | grep '^syncthing\.' | head -1)
+  if [ -n "$ST" ]; then
+    echo "@@syncthing"
+    d exec -u abc "$ST" sh -c '
+      K=$(sed -n "s:.*<apikey>\(.*\)</apikey>.*:\1:p" /config/config.xml)
+      A() { curl -s -m 60 -H "X-API-Key: $K" "http://localhost:8384/$1" | tr -d "\n"; }
+      MY=$(A rest/system/status | sed -n "s/.*\"myID\": *\"\([^\"]*\)\".*/\1/p")
+      echo "me ${MY%%-*}"
+      echo "connections $(A rest/system/connections)"
+      echo "stats $(A rest/stats/device)"
+      for f in $(A rest/config/folders | grep -o "\"id\": *\"[^\"]*\"" | cut -d\" -f4); do
+        cfg=$(A "rest/config/folders/$f")
+        type=$(echo "$cfg" | grep -o "\"type\": *\"[^\"]*\"" | head -1 | cut -d\" -f4)
+        echo "folder $f $type $(A "rest/db/status?folder=$f")"
+        for dev in $(echo "$cfg" | grep -o "\"deviceID\": *\"[^\"]*\"" | cut -d\" -f4); do
+          [ "$dev" = "$MY" ] && continue
+          echo "completion $f ${dev%%-*} $(A "rest/db/completion?folder=$f&device=$dev")"
+        done
+      done'
+    echo "@@end"
+  fi
+
+  echo "@@cronphp"
+  ps 2>/dev/null | grep -c '[c]ron\.php'
+  echo "@@end"
+fi

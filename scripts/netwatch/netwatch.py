@@ -40,6 +40,9 @@ BACKUP_MAX_H = float(ENV("BACKUP_MAX_HOURS", "26"))
 DISK_WARN = int(ENV("DISK_WARN_PCT", "90"))
 REMOTE_DISK_WARN = int(ENV("REMOTE_DISK_WARN_PCT", "85"))
 NIGHTLY_MAX_H = float(ENV("NIGHTLY_MAX_HOURS", "26"))
+WEEKLY_MAX_H = float(ENV("WEEKLY_MAX_HOURS", "198"))  # 8 days + a little
+SYNC_BEHIND_H = float(ENV("SYNC_BEHIND_HOURS", "48"))  # off-site copy may lag this long
+CRON_PILEUP = int(ENV("CRON_PILEUP", "3"))  # Nextcloud cron.php runs at once
 IGNORE = re.compile(ENV("IGNORE_CONTAINERS", "") or r"(?!x)x")
 STATE_FILE = ENV("STATE_FILE", "/data/state.json")
 KNOWN_HOSTS = ENV("KNOWN_HOSTS_FILE", "/data/known_hosts")
@@ -235,7 +238,7 @@ def collect(target):
     cmd = ["ssh", "-i", ssh_key_path(), "-p", port, "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
            "-o", "StrictHostKeyChecking=accept-new", "-o", f"UserKnownHostsFile={KNOWN_HOSTS}",
            "-o", "LogLevel=ERROR", "-T", target]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=90, stdin=subprocess.DEVNULL)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL)
     if r.returncode != 0 or "@@role" not in r.stdout:
         raise RuntimeError((r.stderr or r.stdout or f"exit {r.returncode}").strip()[:300])
     sections, cur = {}, None
@@ -315,6 +318,17 @@ def check_remote(f, state, name, target):
                     f"has not succeeded in the last {NIGHTLY_MAX_H:.0f} h. Last log line: "
                     f"{last or 'none'}. Log: appdata/_backups/vaultwarden/sync.log on Brainiac.")
 
+    check_vpn_routes(f, name, s.get("vpnroutes", []))
+    if s.get("role") == "nas":
+        check_backups(f, name, s.get("backups", []))
+        check_syncthing(f, state, name, s.get("syncthing", []))
+        cron = "".join(s.get("cronphp", [])).strip()
+        if cron.isdigit() and int(cron) >= CRON_PILEUP:
+            f.issue(f"{name}:nextcloud-cron", name, f"{name}: Nextcloud cron piling up",
+                    f"{cron} Nextcloud cron.php runs are going at once on {name}; they pile up when one "
+                    "hangs and slow the whole NAS. Check the nextcloud-cron container's logs; restarting "
+                    "it clears the stuck runs.")
+
     if s.get("role") == "nas" and "leases" in s:
         check_devices(f, state, name, s)
 
@@ -348,6 +362,116 @@ def check_raid(f, name, lines):
             f.issue(f"{name}:raid:{md}:{rb.group(1)}", name, f"{name}: RAID {md} {rb.group(1)}",
                     f"Software RAID {md} on {name} is in {rb.group(1)} ({rb.group(2)} done). "
                     f"Expect slower disks until it finishes.")
+
+
+def check_vpn_routes(f, name, lines):
+    """Containers that use another container's network (Gluetun): owner present, VPN route up."""
+    for line in lines:
+        p = line.split()
+        if len(p) < 3 or IGNORE.search(p[0]):
+            continue
+        c, owner, ifaces = p[0], p[1], [i for i in p[2].split(",") if i]
+        if owner != "running":
+            f.issue(f"{name}/{c}:vpn", name, f"{name}: {c} lost its VPN network",
+                    f"{c} uses another container's network (Gluetun), but that container is "
+                    f"'{owner}'. {c} keeps running with no network. Fix: start Gluetun, then recreate {c}.")
+        elif not any(i.startswith(("tun", "wg")) for i in ifaces):
+            f.issue(f"{name}/{c}:vpn", name, f"{name}: {c} has no VPN route",
+                    f"{c} has no tunnel interface (routes: {', '.join(ifaces) or 'none'}). This happens "
+                    f"when Gluetun restarts: {c} is left on the old, dead network. Fix: restart {c}.")
+
+
+def check_backups(f, name, lines):
+    for line in lines:
+        p = line.split()
+        if len(p) < 2 or not p[1].isdigit():
+            continue
+        kind, age_h = p[0], (now() - int(p[1])) / 3600
+        when = dt.datetime.fromtimestamp(int(p[1])).strftime("%a %Y-%m-%d %H:%M")
+        if kind.startswith("hbs:"):
+            job = kind[4:].replace("_", " ")
+            if age_h > 60 * 24:  # not used any more (old jobs stay listed)
+                continue
+            if age_h > WEEKLY_MAX_H:
+                f.issue(f"{name}:backup:{job}", name, f"{name}: backup '{job}' is late",
+                        f"Hybrid Backup Sync job '{job}' last ran {when}. Check it in Hybrid Backup Sync.")
+            skipped = int(p[2]) if len(p) > 2 and p[2].isdigit() else 0
+            if skipped:
+                first = " ".join(p[3:]).replace("_", " ")[:200]
+                f.issue(f"{name}:backup:{job}:skipped", name, f"{name}: backup '{job}' skipped {skipped} file(s)",
+                        f"The last run of '{job}' ({when}) skipped {skipped} file(s), which is why it "
+                        f"reports 'finished with errors'. First one: {first}")
+            continue
+        label = {"container": "weekly container backup", "photos": "weekly photo copy",
+                 "homeassistant": "Home Assistant backup"}.get(kind, kind)
+        if age_h > WEEKLY_MAX_H:
+            f.issue(f"{name}:backup:{kind}", name, f"{name}: {label} is late",
+                    f"The {label} last ran {when} ({age_h / 24:.0f} days ago); it should run weekly.")
+        if kind == "container" and len(p) >= 4:
+            if p[2] not in ("0", "") or p[3] not in ("0", ""):
+                f.issue(f"{name}:backup:container:failed", name, f"{name}: container backup had failures",
+                        f"The weekly container backup on {when} ended with status {p[2]} and {p[3]} "
+                        "failure(s). See backup_log.txt in the Docker backup folder.")
+        if kind == "photos" and len(p) >= 4:
+            if p[2] == "0":
+                f.issue(f"{name}:backup:photos:unfinished", name, f"{name}: photo copy didn't finish",
+                        f"The weekly photo copy on {when} has no 'Run completed' line in its log.")
+            elif p[3] not in ("0", ""):
+                f.issue(f"{name}:backup:photos:error", name, f"{name}: photo copy had errors",
+                        f"The weekly photo copy on {when} logged {p[3]} rsync error(s). "
+                        "See UserPhotosBackToMainPhotos.log in GilAdmin's home.")
+
+
+def check_syncthing(f, state, name, lines):
+    """Off-site copy: remote connected, folders error-free, remote caught up within SYNC_BEHIND_H."""
+    me, conns, stats, types = "", {}, {}, {}
+    behind = state.setdefault("sync_behind", {})
+    seen_keys = set()
+    for line in lines:
+        tag, _, rest = line.partition(" ")
+        try:
+            if tag == "me":
+                me = rest.strip()
+            elif tag == "connections":
+                conns = {k.split("-")[0]: v for k, v in json.loads(rest)["connections"].items()}
+            elif tag == "stats":
+                stats = {k.split("-")[0]: v for k, v in json.loads(rest).items()}
+            elif tag == "folder":
+                fid, ftype, js = rest.split(" ", 2)
+                types[fid] = ftype
+                st = json.loads(js)
+                if st.get("errors") or st.get("pullErrors"):
+                    f.issue(f"{name}:sync:{fid}:errors", name, f"{name}: Syncthing errors in {fid}",
+                            f"Syncthing folder {fid} reports {st.get('errors')} error(s) and "
+                            f"{st.get('pullErrors')} pull error(s). See the Syncthing web page.")
+            elif tag == "completion":
+                fid, dev, js = rest.split(" ", 2)
+                if types.get(fid) == "receiveonly":
+                    continue  # the other side sends this one; its completion is theirs
+                c = json.loads(js)
+                key = f"{fid}/{dev}"
+                seen_keys.add(key)
+                if c.get("completion", 100) < 100 and c.get("needBytes", 0) > 0:
+                    since = behind.setdefault(key, int(now()))
+                    if now() - since > SYNC_BEHIND_H * 3600:
+                        f.issue(f"{name}:sync:{key}", name, f"{name}: off-site copy of {fid} is behind",
+                                f"Syncthing folder {fid} is {c['completion']:.1f}% done at the other NAS "
+                                f"({c['needBytes'] / 1e9:.1f} GB, {c.get('needItems', 0)} files to go) "
+                                f"and has been behind since "
+                                f"{dt.datetime.fromtimestamp(since):%a %Y-%m-%d %H:%M}.")
+                else:
+                    behind.pop(key, None)
+        except (ValueError, KeyError) as e:
+            log(f"syncthing line not understood ({e}): {line[:120]}")
+    for dev, st in stats.items():
+        if dev == me:
+            continue
+        if not conns.get(dev, {}).get("connected"):
+            last = parse_ts(st.get("lastSeen", "")) or 0
+            if now() - last > 24 * 3600:
+                f.issue(f"{name}:sync:{dev}:offline", name, f"{name}: off-site Syncthing partner offline",
+                        f"Syncthing device {dev} (the off-site NAS) hasn't connected since "
+                        f"{st.get('lastSeen', 'never')[:16].replace('T', ' ')}.")
 
 
 def check_devices(f, state, name, s):
