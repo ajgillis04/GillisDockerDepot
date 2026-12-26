@@ -48,6 +48,16 @@ api:
     - action: sync_pool_clock
       then:
         - lambda: id(opnpool_1).sync_clock(id(ha_time).now(), 0);
+    # Egg timer: how long a circuit turned on by hand stays on before the panel turns it
+    # off (default 12 h). minutes 0 = don't stop; circuit 0 clears the slot. Slots 1-12
+    # are shared with the panel's schedules. Read back in the log within ~6 min.
+    - action: set_egg_timer
+      variables:
+        slot: int
+        circuit: int
+        minutes: int
+      then:
+        - lambda: id(opnpool_1).set_egg_timer(slot, circuit, minutes);
 
 external_components:
   # OPNpool with the EasyTouch fixes (controller's protocol version, sender 0x22,
