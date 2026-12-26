@@ -32,6 +32,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - ${DOCKERDIR}/homeassistant/config:/config
       - ${DOCKERDIR}/logs/homeassistant:/var/log
+      - ${DOCKERDIR}/homeassistant/media:/media
     restart: always
     network_mode: host
     privileged: true

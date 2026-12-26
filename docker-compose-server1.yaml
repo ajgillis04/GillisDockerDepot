@@ -142,7 +142,7 @@ include:
   - ${COMPOSE_DIR}/cloudflare-ddns.yaml
 #  - ${COMPOSE_DIR}/ersatztv.yaml
   - ${COMPOSE_DIR}/esphome.yaml # builds and flashes the ESP32 devices
-  - ${COMPOSE_DIR}/govee2mqtt.yaml
+#  - ${COMPOSE_DIR}/govee2mqtt.yaml # stopped 2026-12-26: the Govee integration does LAN control now (needs UDP 4002); delete once nothing misses it
   - ${COMPOSE_DIR}/frigate.yaml
   - ${COMPOSE_DIR}/guacamole.yaml
   - ${COMPOSE_DIR}/guacd.yaml
