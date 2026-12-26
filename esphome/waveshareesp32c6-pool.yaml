@@ -5,6 +5,13 @@ substitutions:
 esphome:
   name: ${device_name}
   friendly_name: ${friendly_name}
+  # Read the panel's settings (circuit setup, custom names, egg timers) a minute after
+  # boot, for the "Panel setup" sensors. Takes about 3 minutes.
+  on_boot:
+    priority: -100
+    then:
+      - delay: 60s
+      - lambda: id(opnpool_1).read_config();
 
 esp32:
   board: esp32-c6-devkitc-1
@@ -58,6 +65,30 @@ api:
         minutes: int
       then:
         - lambda: id(opnpool_1).set_egg_timer(slot, circuit, minutes);
+    # Same, but picks the slot itself. minutes 0 = don't stop, 720 = default 12 h.
+    - action: set_circuit_egg_timer
+      variables:
+        circuit: int
+        minutes: int
+      then:
+        - lambda: id(opnpool_1).set_circuit_egg_timer(circuit, minutes);
+    # Circuit setup like the panel's Settings > Circuits menu. function: 0 generic,
+    # 1 spa, 2 pool, 7 light, 19 not used, ... name_id: built-in 0-101, 200-209 custom.
+    - action: set_circuit_setup
+      variables:
+        circuit: int
+        function: int
+        freeze: bool
+        name_id: int
+      then:
+        - lambda: id(opnpool_1).set_circuit_setup(circuit, function, freeze, name_id);
+    # Custom name slot 1-10 (shown as name id 200-209), up to 11 characters.
+    - action: set_custom_name
+      variables:
+        slot: int
+        name: string
+      then:
+        - lambda: id(opnpool_1).set_custom_name(slot - 1, name);
 
 external_components:
   # OPNpool with the EasyTouch fixes (controller's protocol version, sender 0x22,
@@ -177,6 +208,11 @@ switch:
 button:
   - platform: restart
     name: "${friendly_name} Restart"
+  - platform: template
+    name: "Read panel settings"
+    icon: mdi:refresh
+    on_press:
+      - lambda: id(opnpool_1).read_config();
 
 #status_led:
 #  pin: GPIO8
@@ -188,3 +224,119 @@ text_sensor:
   - platform: debug
     reset_reason:
       name: "${friendly_name} Reset Reason"
+  # The panel's setup per circuit, for the Pool panel dashboard:
+  # "Name|Function|Freeze|Egg timer|name id|function|freeze|egg minutes" ("" until read)
+  - platform: template
+    name: "Panel setup 01 Spa"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(1);
+  - platform: template
+    name: "Panel setup 02 Aux 1"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(2);
+  - platform: template
+    name: "Panel setup 03 Aux 2"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(3);
+  - platform: template
+    name: "Panel setup 04 Aux 3"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(4);
+  - platform: template
+    name: "Panel setup 05 Aux 4"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(5);
+  - platform: template
+    name: "Panel setup 06 Pool"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(6);
+  - platform: template
+    name: "Panel setup 07 Aux 5"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(7);
+  - platform: template
+    name: "Panel setup 08 Aux 6"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(8);
+  - platform: template
+    name: "Panel setup 09 Aux 7"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(9);
+  - platform: template
+    name: "Panel setup 11 Feature 1"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(11);
+  - platform: template
+    name: "Panel setup 12 Feature 2"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(12);
+  - platform: template
+    name: "Panel setup 13 Feature 3"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(13);
+  - platform: template
+    name: "Panel setup 14 Feature 4"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(14);
+  - platform: template
+    name: "Panel setup 15 Feature 5"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(15);
+  - platform: template
+    name: "Panel setup 16 Feature 6"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(16);
+  - platform: template
+    name: "Panel setup 17 Feature 7"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(17);
+  - platform: template
+    name: "Panel setup 18 Feature 8"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(18);
+  - platform: template
+    name: "Panel setup 20 Aux Extra"
+    icon: mdi:cog
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).circuit_cfg_text(20);
+  - platform: template
+    name: "Panel custom names"
+    icon: mdi:rename
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return id(opnpool_1).custom_names_text();
