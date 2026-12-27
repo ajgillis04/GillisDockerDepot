@@ -83,6 +83,8 @@ plex:config/Library
 frigate:media
 tdarr:cache
 tdarr:app/server/Tdarr/Backups
+tdarr:app/server/Tdarr/DB2/JobReports
+esphome:.esphome
 photoprism:storage/cache
 lidarr:config/MediaCover
 lidarr:config/Backups
