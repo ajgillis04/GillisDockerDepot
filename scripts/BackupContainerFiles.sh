@@ -143,6 +143,9 @@ CRITICAL_CONTAINERS=("${FIRST[@]}" "${MIDDLE[@]}" "${LAST[@]}")
 
 EXCL_ALL=()
 while IFS=: read -r c p; do [ -n "$c" ] && EXCL_ALL+=("--exclude=/appdata/$c/$p"); done <<< "$EXCLUDE"
+# Syncthing's folder marker and ignore file at the backup root are not in the source, so
+# --delete removed them on 2026-12-25 and Syncthing stopped the folder. Protect rules survive --delete-excluded.
+PROTECT=("--filter=P /.stfolder" "--filter=P /.stignore")
 excl_for() {   # fills EXCL_ONE with the exclusions for one appdata folder
     EXCL_ONE=()
     while IFS=: read -r c p; do [ "$c" = "$1" ] && EXCL_ONE+=("--exclude=/$p"); done <<< "$EXCLUDE"
@@ -221,7 +224,7 @@ fi
 # Does the slow copying with services still up, so the stopped pass below is short.
 log "Backing up $SRC_ROOT while containers run..."
 
-run_cmd rsync $RSYNC_OPTS "${EXCL_ALL[@]}" "$SRC_ROOT/" "$BACKUP_ROOT/"
+run_cmd rsync $RSYNC_OPTS "${PROTECT[@]}" "${EXCL_ALL[@]}" "$SRC_ROOT/" "$BACKUP_ROOT/"
 if [ "$CMD_RC" = 0 ]; then
     log "Successfully backed up $SRC_ROOT"
 elif [ "$CMD_RC" = 24 ]; then

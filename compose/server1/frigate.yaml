@@ -31,6 +31,12 @@ services:
       - ${DOCKERDIR}/frigate/config:/config
       - ${DOCKERDIR}/frigate/media:/media/frigate
       - /etc/localtime:/etc/localtime:ro
+      # Recording segment cache in RAM, as Frigate recommends (on disk it fell behind: "Unable to keep up with
+      # recording segments", 2026-12-27).
+      - type: tmpfs
+        target: /tmp/cache
+        tmpfs:
+          size: 1000000000
     #  - /dev/bus/usb:/dev/bus/usb   # Only if you add a Coral USB
     restart: unless-stopped
     logging:
