@@ -73,16 +73,34 @@ plex:config/Plex Media Server/Cache
 plex:config/Plex Media Server/Media
 plex:config/Plex Media Server/Metadata
 plex:config/Plex Media Server/Codecs
+plex:config/Plex Media Server/Drivers
+plex:config/Plex Media Server/Updates
+plex:config/Plex Media Server/Crash Reports
 plex:config/Plex Media Server/Plug-in Support/Caches
 plex:config/Plex Media Server/Plug-in Support/Metadata Combination
+plex:config/Plex Media Server/Plug-in Support.BK
+plex:config/Library
 frigate:media
 tdarr:cache
 tdarr:app/server/Tdarr/Backups
 photoprism:storage/cache
-sonarr:config/MediaCover
-sonarr:config/Backups
+lidarr:config/MediaCover
+lidarr:config/Backups
 radarr:config/MediaCover
 radarr:config/Backups
+sonarr:config/MediaCover
+sonarr:config/Backups
+prowlarr:config/Backups
+tautulli:config/backups
+tautulli:config/cache
+chrome:.cache
+chrome:.config/google-chrome/OptGuideOnDeviceModel
+chrome:.config/google-chrome/extensions_crx_cache
+chrome:.config/google-chrome/component_crx_cache
+chrome:.config/google-chrome/GPUPersistentCache
+chrome:.config/google-chrome/Default/GPUCache
+chrome:.config/google-chrome/Default/DawnWebGPUCache
+chrome:.config/google-chrome/Default/Service Worker/CacheStorage
 nextcloud:var/www/html/data/appdata_*/preview
 "
 
