@@ -28,6 +28,7 @@ services:
       - /share/homes:/data/homes
       - ${MEDIASHARE}/Photos:/data/Photos
       - /share/Backups/GillisNAS/Docker/GillisDockerDepot:/data/Docker
+      - /share/Games/roms:/data/roms:ro          # ROM library, send-only to a handheld (read-only here)
       # Receiver
       - /share/Backups:/data/Backups
     restart: always
