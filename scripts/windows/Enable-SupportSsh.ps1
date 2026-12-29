@@ -1,31 +1,33 @@
 <#
 .SYNOPSIS
-    Turns on the Windows OpenSSH server so a helper can reach this PC with one SSH key.
+    Turns on the Windows OpenSSH server so a helper can reach this PC with SSH keys.
 
 .DESCRIPTION
     Run once in an elevated PowerShell (for example during a Quick Assist session).
     - Installs the OpenSSH Server optional feature if it is missing.
     - Starts sshd and sets it to start automatically.
     - Allows key logins only (PasswordAuthentication no), PowerShell as the shell.
-    - Adds the public key to administrators_authorized_keys (admins) and to the
+    - Adds the public key(s) to administrators_authorized_keys (admins) and to the
       signed-in user's own authorized_keys, limited with from="..." to -AllowFrom.
     - Limits the firewall rule to the local subnet plus -AllowFrom.
     Prints the computer name, user name and IP addresses at the end.
 
-    -Remove undoes it: removes the key lines carrying -KeyComment, stops and disables sshd,
+    -Remove undoes it: removes the key lines whose comment starts with -KeyComment, stops and disables sshd,
     and disables the firewall rule. The OpenSSH feature itself is left installed.
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File Enable-SupportSsh.ps1 -PublicKey "ssh-ed25519 AAAA... helper" -AllowFrom "192.168.1.0/24,10.0.0.0/24"
+    powershell -ExecutionPolicy Bypass -File Enable-SupportSsh.ps1 -PublicKey "ssh-ed25519 AAAA... helper-pc1;ssh-ed25519 BBBB... helper-pc2" -AllowFrom "192.168.1.0/24,10.0.0.0/24"
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File Enable-SupportSsh.ps1 -Remove -KeyComment helper
 #>
 [CmdletBinding()]
 param(
-    [string]$PublicKey,
+    # One or more public key lines; several can be joined with ';' (handy from a .cmd file).
+    [string[]]$PublicKey,
     # Extra source networks (CIDR, comma separated) allowed in, besides the local subnet.
     [string]$AllowFrom = "",
-    # Used by -Remove to find the key lines; defaults to the key's own comment.
+    # Used by -Remove: removes every key whose comment starts with this (e.g. "helper" removes
+    # helper-pc1 and helper-pc2).
     [string]$KeyComment,
     [switch]$Remove,
     # Skip the Windows optional feature and use the Win32-OpenSSH MSI straight away
@@ -59,7 +61,7 @@ $userKeys = if ($consoleProfile) { Join-Path $consoleProfile '.ssh\authorized_ke
 
 function Remove-KeyLines([string]$Path, [string]$Comment) {
     if (-not (Test-Path $Path)) { return }
-    $lines = @(Get-Content $Path | Where-Object { $_ -notmatch [regex]::Escape($Comment) + '\s*$' })
+    $lines = @(Get-Content $Path | Where-Object { $_ -notmatch ('\s' + [regex]::Escape($Comment) + '\S*\s*$') })
     Set-Content -Path $Path -Value $lines -Encoding ascii
 }
 
@@ -74,11 +76,12 @@ if ($Remove) {
     exit 0
 }
 
-if (-not $PublicKey -or $PublicKey -notmatch '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-\S+) \S+') {
-    Write-Host "Give -PublicKey with a full public key line (ssh-ed25519 AAAA... comment)." -ForegroundColor Red
+$keys = @($PublicKey | ForEach-Object { $_ -split '[;\r\n]+' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$bad  = @($keys | Where-Object { $_ -notmatch '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-\S+) \S+ \S+' })
+if (-not $keys -or $bad) {
+    Write-Host "Give -PublicKey with full public key lines (ssh-ed25519 AAAA... comment), each with a comment." -ForegroundColor Red
     exit 1
 }
-if (-not $KeyComment) { $KeyComment = ($PublicKey -split '\s+', 3)[2] }
 
 # 1. OpenSSH Server feature
 #    If Windows can't fetch the feature (0x800f081f "source files could not be found", common
@@ -144,7 +147,6 @@ foreach ($ip in (Get-LanAddresses)) {
 }
 if ($AllowFrom) { $sources += ($AllowFrom -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ } }
 $sources = $sources | Select-Object -Unique
-$keyLine = 'from="{0}" {1}' -f ($sources -join ','), $PublicKey.Trim()
 
 function Add-KeyLine([string]$Path, [string]$Line, [string]$Comment) {
     $dir = Split-Path $Path
@@ -153,11 +155,15 @@ function Add-KeyLine([string]$Path, [string]$Line, [string]$Comment) {
     Add-Content -Path $Path -Value $Line -Encoding ascii
 }
 
-Add-KeyLine $adminKeys $keyLine $KeyComment
+foreach ($k in $keys) {
+    $comment = ($k -split '\s+', 3)[2]
+    $line    = 'from="{0}" {1}' -f ($sources -join ','), $k
+    Add-KeyLine $adminKeys $line $comment
+    if ($userKeys) { Add-KeyLine $userKeys $line $comment }
+}
 icacls.exe $adminKeys /inheritance:r /grant "*S-1-5-32-544:F" /grant "*S-1-5-18:F" | Out-Null
 
 if ($userKeys) {
-    Add-KeyLine $userKeys $keyLine $KeyComment
     icacls.exe $userKeys /inheritance:r /grant "${consoleUser}:F" /grant "*S-1-5-18:F" /grant "*S-1-5-32-544:F" | Out-Null
 }
 
@@ -180,4 +186,6 @@ Write-Host ("  User     : {0}" -f $consoleUser)
 Write-Host ("  IP       : {0}" -f $ips)
 Write-Host ("  Allowed  : {0}" -f ($sources -join ', '))
 Write-Host ""
-Write-Host "Undo later with: -Remove -KeyComment $KeyComment"
+Write-Host ("  Keys     : {0}" -f (($keys | ForEach-Object { ($_ -split '\s+', 3)[2] }) -join ', '))
+Write-Host ""
+Write-Host "Undo later with the Remove launcher (-Remove -KeyComment <comment prefix>)."
